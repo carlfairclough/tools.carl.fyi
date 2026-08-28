@@ -33,7 +33,12 @@ export type RichTextContent = readonly RichTextBlock[];
  * replaced by HTML entities.
  */
 export function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function safeHttpUrl(value: string): string | null {
@@ -65,20 +70,25 @@ function safeHttpUrl(value: string): string | null {
  * ```
  */
 export function richTextToHtml(content: RichTextContent): string {
-  return content.map((block) => {
-    const inner = block.children.map((node) => {
-      let html = escapeHtml(node.text);
-      if (node.code) html = "<code>" + html + "</code>";
-      if (node.bold) html = "<strong>" + html + "</strong>";
-      if (node.italic) html = "<em>" + html + "</em>";
-      const href = node.link ? safeHttpUrl(node.link) : null;
-      if (href) html = '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + html + "</a>";
-      return html;
-    }).join("");
-    if (block.type === "heading") {
-      const level = block.level ?? 2;
-      return "<h" + level + ">" + inner + "</h" + level + ">";
-    }
-    return "<p>" + (inner || "<br>") + "</p>";
-  }).join("");
+  return content
+    .map((block) => {
+      const inner = block.children
+        .map((node) => {
+          let html = escapeHtml(node.text);
+          if (node.code) html = "<code>" + html + "</code>";
+          if (node.bold) html = "<strong>" + html + "</strong>";
+          if (node.italic) html = "<em>" + html + "</em>";
+          const href = node.link ? safeHttpUrl(node.link) : null;
+          if (href)
+            html = '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + html + "</a>";
+          return html;
+        })
+        .join("");
+      if (block.type === "heading") {
+        const level = block.level ?? 2;
+        return "<h" + level + ">" + inner + "</h" + level + ">";
+      }
+      return "<p>" + (inner || "<br>") + "</p>";
+    })
+    .join("");
 }

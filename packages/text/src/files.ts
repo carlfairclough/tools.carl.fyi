@@ -42,7 +42,10 @@ export function sanitizeFileName(input: string, options: SanitizeFileNameOptions
   if (replacement.includes("\\") || replacement.includes("/") || replacement.includes("\0")) {
     throw new TypeError("replacement cannot contain path separators");
   }
-  const normalizedInput = input.normalize("NFKC").trim().replace(/[\\/]+$/g, "");
+  const normalizedInput = input
+    .normalize("NFKC")
+    .trim()
+    .replace(/[\\/]+$/g, "");
   let value = Array.from(normalizedInput, (character) => {
     const codePoint = character.codePointAt(0) ?? 0;
     return INVALID_FILE_NAME_CHARACTERS.has(character) || codePoint <= 0x1f ? replacement : character;
@@ -55,7 +58,9 @@ export function sanitizeFileName(input: string, options: SanitizeFileNameOptions
   return value || options.fallback || "untitled";
 }
 
-function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /**
  * Determine whether a string is a traversal-free relative path.
@@ -77,9 +82,13 @@ function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()
  * ```
  */
 export function isSafeRelativePath(input: string, options: SafeRelativePathOptions = {}): boolean {
-  if (!input || input.includes("\\") || input.includes("\0") || input.startsWith("/") || /^[A-Za-z]:/.test(input)) return false;
+  if (!input || input.includes("\\") || input.includes("\0") || input.startsWith("/") || /^[A-Za-z]:/.test(input))
+    return false;
   const segments = input.split("/");
-  return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== ".." && (options.allowHidden || !segment.startsWith(".")));
+  return segments.every(
+    (segment) =>
+      segment.length > 0 && segment !== "." && segment !== ".." && (options.allowHidden || !segment.startsWith(".")),
+  );
 }
 
 /**

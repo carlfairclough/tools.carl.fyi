@@ -1,57 +1,67 @@
+import dataPackage from "../packages/data/package.json";
+import formatPackage from "../packages/format/package.json";
+import musicPackage from "../packages/music/package.json";
+import reactPackage from "../packages/react/package.json";
+import runtimePackage from "../packages/runtime/package.json";
+import textPackage from "../packages/text/package.json";
+import visualPackage from "../packages/visual/package.json";
+import webPackage from "../packages/web/package.json";
+import web3Package from "../packages/web3/package.json";
+
 export const packages = [
   {
     slug: "data",
     name: "Data",
     packageName: "@carl.fyi/data",
-    description: "Transform arrays, JSON, Base64 and tabular data with predictable, dependency-free primitives.",
+    description: dataPackage.description,
   },
   {
     slug: "text",
     name: "Text",
     packageName: "@carl.fyi/text",
-    description: "Clean, name, analyse, rank and safely render text, Markdown and file-oriented content.",
+    description: textPackage.description,
   },
   {
     slug: "format",
     name: "Format",
     packageName: "@carl.fyi/format",
-    description: "Format numbers, money, byte sizes, durations, timestamps and date ranges.",
+    description: formatPackage.description,
   },
   {
     slug: "runtime",
     name: "Runtime",
     packageName: "@carl.fyi/runtime",
-    description: "Control asynchronous work, caching, typed failures and secure randomness.",
+    description: runtimePackage.description,
   },
   {
     slug: "web",
     name: "Web",
     packageName: "@carl.fyi/web",
-    description: "Normalise URLs and resolve web-facing pagination and UUID identifiers.",
+    description: webPackage.description,
   },
   {
     slug: "visual",
     name: "Visual",
     packageName: "@carl.fyi/visual",
-    description: "Build gradients, image layouts, generated assets, design tokens and themes.",
+    description: visualPackage.description,
   },
   {
     slug: "music",
     name: "Music",
     packageName: "@carl.fyi/music",
-    description: "Resolve provider identifiers across major music services and catalogue URL formats.",
+    description: musicPackage.description,
   },
   {
     slug: "react",
     name: "React",
     packageName: "@carl.fyi/react",
-    description: "Create semantic React components from compact, reusable design-system configuration.",
+    description: reactPackage.description,
   },
   {
     slug: "web3",
     name: "Web3",
     packageName: "@carl.fyi/web3",
-    description: "Strict IPFS, chain and on-chain display utilities.",
+    description: web3Package.description,
   },
 ] as const;
 

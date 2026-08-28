@@ -125,12 +125,14 @@ export function scatterImageLayout(
   const minRatio = clamp(options.minSizeRatio ?? 0.18, 0.02, 0.9);
   const maxRatio = clamp(options.maxSizeRatio ?? 0.36, minRatio, 1);
 
-  const sized = items.map((item) => {
-    const scale = random();
-    const width = shortest * (minRatio + scale * (maxRatio - minRatio));
-    const aspectRatio = item.aspectRatio && item.aspectRatio > 0 ? item.aspectRatio : 0.8 + random() * 0.5;
-    return { id: item.id, width, height: width / aspectRatio, scale };
-  }).sort((left, right) => right.width * right.height - left.width * left.height);
+  const sized = items
+    .map((item) => {
+      const scale = random();
+      const width = shortest * (minRatio + scale * (maxRatio - minRatio));
+      const aspectRatio = item.aspectRatio && item.aspectRatio > 0 ? item.aspectRatio : 0.8 + random() * 0.5;
+      return { id: item.id, width, height: width / aspectRatio, scale };
+    })
+    .sort((left, right) => right.width * right.height - left.width * left.height);
 
   const placements: ScatterPlacement[] = [];
   const unplaced: string[] = [];
@@ -152,7 +154,8 @@ export function scatterImageLayout(
       };
       const candidateCollision = collisionRect(candidate, overlapRatio);
       const hitsPlaced = placements.some((other) =>
-        rectanglesOverlap(candidateCollision, collisionRect(other, overlapRatio), gap));
+        rectanglesOverlap(candidateCollision, collisionRect(other, overlapRatio), gap),
+      );
       const hitsAvoid = avoid.some((rect) => rectanglesOverlap(candidate, rect, gap));
       if (!hitsPlaced && !hitsAvoid) {
         placed = candidate;

@@ -1,15 +1,61 @@
 const keywords = new Set([
-  "as", "async", "await", "break", "case", "catch", "class", "const",
-  "continue", "default", "delete", "do", "else", "export", "extends",
-  "finally", "for", "from", "function", "if", "implements", "import", "in",
-  "instanceof", "interface", "let", "new", "of", "private", "protected",
-  "public", "readonly", "return", "satisfies", "static", "switch", "throw",
-  "try", "type", "typeof", "var", "while", "with", "yield",
+  "as",
+  "async",
+  "await",
+  "break",
+  "case",
+  "catch",
+  "class",
+  "const",
+  "continue",
+  "default",
+  "delete",
+  "do",
+  "else",
+  "export",
+  "extends",
+  "finally",
+  "for",
+  "from",
+  "function",
+  "if",
+  "implements",
+  "import",
+  "in",
+  "instanceof",
+  "interface",
+  "let",
+  "new",
+  "of",
+  "private",
+  "protected",
+  "public",
+  "readonly",
+  "return",
+  "satisfies",
+  "static",
+  "switch",
+  "throw",
+  "try",
+  "type",
+  "typeof",
+  "var",
+  "while",
+  "with",
+  "yield",
 ]);
 
 const primitiveTypes = new Set([
-  "any", "bigint", "boolean", "never", "number", "object", "string",
-  "symbol", "unknown", "void",
+  "any",
+  "bigint",
+  "boolean",
+  "never",
+  "number",
+  "object",
+  "string",
+  "symbol",
+  "unknown",
+  "void",
 ]);
 
 const literals = new Set(["false", "null", "true", "undefined"]);
@@ -110,7 +156,13 @@ export function tokenizeTypeScript(source: string): SyntaxToken[] {
 }
 
 export function TypeScriptCode({ code }: { code: string }) {
-  return <>{tokenizeTypeScript(code).map((token, index) => (
-    <span className={token.kind ? `syntax-${token.kind}` : undefined} key={index}>{token.value}</span>
-  ))}</>;
+  return (
+    <>
+      {tokenizeTypeScript(code).map((token, index) => (
+        <span className={token.kind ? `syntax-${token.kind}` : undefined} key={index}>
+          {token.value}
+        </span>
+      ))}
+    </>
+  );
 }

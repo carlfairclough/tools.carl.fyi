@@ -59,8 +59,9 @@ export function toCsv<Row extends Record<string, CsvValue>>(
   options: CsvOptions<Row> = {},
 ): string {
   const delimiter = options.delimiter ?? ",";
-  if (delimiter.length !== 1 || delimiter === '"' || /\r|\n/.test(delimiter)) throw new TypeError("delimiter must be one safe character");
-  const columns = options.columns ?? (rows.length ? Object.keys(rows[0]) as (keyof Row & string)[] : []);
+  if (delimiter.length !== 1 || delimiter === '"' || /\r|\n/.test(delimiter))
+    throw new TypeError("delimiter must be one safe character");
+  const columns = options.columns ?? (rows.length ? (Object.keys(rows[0]) as (keyof Row & string)[]) : []);
   const lines: string[] = [];
   if (options.includeHeader !== false) lines.push(columns.map((column) => csvCell(column, delimiter)).join(delimiter));
   for (const row of rows) lines.push(columns.map((column) => csvCell(row[column], delimiter)).join(delimiter));

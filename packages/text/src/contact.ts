@@ -52,7 +52,9 @@ export function extractMentions(text: string, options: MentionOptions = {}): str
   const prefix = options.prefix ?? "@";
   if (prefix.length !== 1) throw new TypeError("prefix must be one character");
   const escaped = prefix.replace(/[\^$.*+?(){}|[\]\\]/g, "\\$&");
-  const body = options.allowDots ? "[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?" : "[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?";
+  const body = options.allowDots
+    ? "[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?"
+    : "[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?";
   const matches = text.matchAll(new RegExp("(^|\\s)" + escaped + "(" + body + ")", "g"));
   const seen = new Set<string>();
   const result: string[] = [];

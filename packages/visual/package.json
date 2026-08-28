@@ -1,15 +1,34 @@
 {
   "name": "@carl.fyi/visual",
   "version": "0.1.0",
+  "description": "Generate repeatable visuals and design foundations, from mesh gradients and image layouts to tokens and themes.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./mesh-gradient": { "types": "./dist/mesh-gradient.d.ts", "import": "./dist/mesh-gradient.js" },
-    "./scatter-layout": { "types": "./dist/scatter-layout.d.ts", "import": "./dist/scatter-layout.js" },
-    "./theme": { "types": "./dist/theme.d.ts", "import": "./dist/theme.js" },
-    "./tokens": { "types": "./dist/tokens.d.ts", "import": "./dist/tokens.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./mesh-gradient": {
+      "types": "./dist/mesh-gradient.d.ts",
+      "import": "./dist/mesh-gradient.js"
+    },
+    "./scatter-layout": {
+      "types": "./dist/scatter-layout.d.ts",
+      "import": "./dist/scatter-layout.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "import": "./dist/tokens.js"
+    }
   }
 }

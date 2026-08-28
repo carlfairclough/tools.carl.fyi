@@ -1,15 +1,7 @@
 export type MusicPlatform = "spotify" | "apple-music" | "discogs" | "deezer" | "last-fm" | "musicbrainz";
 
 export type MusicEntityType =
-  | "release"
-  | "artist"
-  | "track"
-  | "playlist"
-  | "show"
-  | "episode"
-  | "video"
-  | "label"
-  | "unknown";
+  "release" | "artist" | "track" | "playlist" | "show" | "episode" | "video" | "label" | "unknown";
 
 export interface MusicIdentifier {
   platform: MusicPlatform;
@@ -73,7 +65,7 @@ function parseSpotify(raw: string, url: URL | null): MusicIdentifier | null {
   if (!id && url && hostIs(url.hostname, "open.spotify.com")) {
     const segments = url.pathname.split("/").filter(Boolean);
     const kindIndex = segments.findIndex((segment) => segment in spotifyTypes);
-    kind = kindIndex >= 0 ? segments[kindIndex] as keyof typeof spotifyTypes : undefined;
+    kind = kindIndex >= 0 ? (segments[kindIndex] as keyof typeof spotifyTypes) : undefined;
     id = kindIndex >= 0 ? segments[kindIndex + 1] : undefined;
   }
 
@@ -95,7 +87,9 @@ function parseAppleMusic(url: URL): MusicIdentifier | null {
   if (!kind) return null;
 
   const trailingSegments = segments.slice(kindIndex + 1);
-  const pathId = [...trailingSegments].reverse().find((segment) => kind === "playlist" ? /^[A-Za-z0-9.]+$/.test(segment) : /^\d+$/.test(segment));
+  const pathId = [...trailingSegments]
+    .reverse()
+    .find((segment) => (kind === "playlist" ? /^[A-Za-z0-9.]+$/.test(segment) : /^\d+$/.test(segment)));
   if (!pathId) return null;
 
   const queryId = url.searchParams.get("i");
@@ -103,7 +97,9 @@ function parseAppleMusic(url: URL): MusicIdentifier | null {
   const id = trackId ?? pathId;
   const type: MusicEntityType = trackId
     ? "track"
-    : ({ album: "release", artist: "artist", song: "track", playlist: "playlist", "music-video": "video" } as const)[kind];
+    : ({ album: "release", artist: "artist", song: "track", playlist: "playlist", "music-video": "video" } as const)[
+        kind
+      ];
   const regionPath = region ? `${region}/` : "";
   const canonicalUrl = trackId
     ? `https://music.apple.com/${regionPath}album/${pathId}?i=${trackId}`
@@ -118,7 +114,7 @@ function parseDiscogs(url: URL): MusicIdentifier | null {
 
   const kind = match[1];
   const id = `${kind}/${match[2]}`;
-  const type: MusicEntityType = kind === "release" || kind === "master" ? "release" : kind as "artist" | "label";
+  const type: MusicEntityType = kind === "release" || kind === "master" ? "release" : (kind as "artist" | "label");
   return { platform: "discogs", type, id, canonicalUrl: `https://www.discogs.com/${id}` };
 }
 
@@ -189,7 +185,7 @@ export function parseMusicIdentifier(input: string): MusicIdentifier | null {
   if (!raw) return null;
 
   const url = asUrl(raw);
-  if (raw.startsWith("spotify:") || url && hostIs(url.hostname, "open.spotify.com")) return parseSpotify(raw, url);
+  if (raw.startsWith("spotify:") || (url && hostIs(url.hostname, "open.spotify.com"))) return parseSpotify(raw, url);
   if (url && hostIs(url.hostname, "music.apple.com")) return parseAppleMusic(url);
   if (url && hostIs(url.hostname, "discogs.com")) return parseDiscogs(url);
   if (url && hostIs(url.hostname, "deezer.com")) return parseDeezer(url);

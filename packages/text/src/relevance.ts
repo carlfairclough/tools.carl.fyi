@@ -18,10 +18,31 @@ export interface RankedRelevanceItem<T extends RelevanceItem> {
   matchedTerms: string[];
 }
 
-const IGNORED_TERMS = new Set(["about", "across", "after", "from", "into", "more", "that", "their", "this", "through", "what", "when", "while", "with"]);
+const IGNORED_TERMS = new Set([
+  "about",
+  "across",
+  "after",
+  "from",
+  "into",
+  "more",
+  "that",
+  "their",
+  "this",
+  "through",
+  "what",
+  "when",
+  "while",
+  "with",
+]);
 
 export function searchableTerms(value: string): Set<string> {
-  return new Set(value.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((term) => term.length > 3 && !IGNORED_TERMS.has(term)));
+  return new Set(
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter((term) => term.length > 3 && !IGNORED_TERMS.has(term)),
+  );
 }
 
 /** Rank related content with explainable tag, term, and diversity signals.
@@ -57,8 +78,13 @@ export function rankRelatedContent<T extends RelevanceItem>(
     .filter((candidate) => candidate.id !== current.id)
     .map((item, index) => {
       const matchedTags = (item.tags ?? []).map((tag) => tag.toLowerCase()).filter((tag) => tags.has(tag));
-      const matchedTerms = [...searchableTerms([item.title, item.description ?? "", ...(item.tags ?? [])].join(" "))].filter((term) => terms.has(term));
-      const score = matchedTags.length * (options.tagWeight ?? 6) + matchedTerms.length * (options.termWeight ?? 2) + (item.kind && current.kind && item.kind !== current.kind ? options.differentKindBoost ?? 1 : 0);
+      const matchedTerms = [
+        ...searchableTerms([item.title, item.description ?? "", ...(item.tags ?? [])].join(" ")),
+      ].filter((term) => terms.has(term));
+      const score =
+        matchedTags.length * (options.tagWeight ?? 6) +
+        matchedTerms.length * (options.termWeight ?? 2) +
+        (item.kind && current.kind && item.kind !== current.kind ? (options.differentKindBoost ?? 1) : 0);
       return { item, score, matchedTags, matchedTerms, index };
     })
     .sort((left, right) => right.score - left.score || left.index - right.index)

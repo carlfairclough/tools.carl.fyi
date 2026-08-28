@@ -18,5 +18,5 @@ export function parseThemePreference(value: unknown, fallback: ThemePreference =
  * const theme = resolveTheme("system", true); // "dark"
  */
 export function resolveTheme(preference: ThemePreference, systemPrefersDark: boolean): ResolvedTheme {
-  return preference === "system" ? systemPrefersDark ? "dark" : "light" : preference;
+  return preference === "system" ? (systemPrefersDark ? "dark" : "light") : preference;
 }

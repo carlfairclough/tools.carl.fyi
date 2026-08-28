@@ -62,7 +62,7 @@ The public export in `packages/*/src` is the source of truth. Each public interf
 
 Avoid promises the implementation does not make. Distinguish validation from verification, parsing from standards-complete interpretation, formatting from conversion, deterministic output from secure randomness, path validation from filesystem containment, estimates from billed values, and safe generation from safe rendering.
 
-The site build must compile the API reference from package source using `scripts/generate-tool-documentation.mjs`. Do not hand-author `dataToolDocumentation`, `textToolDocumentation`, signatures, parameter lists, defaults, or reference prose in the application. Build generation must fail when a configured export is missing its summary, `@remarks`, `@param`, `@returns`, or `@example` documentation. Generated application files are build artifacts and are not committed.
+The site build must compile the API reference and package READMEs from package source using `scripts/generate-tool-documentation.mjs`. Do not hand-author `dataToolDocumentation`, `textToolDocumentation`, package README API inventories, signatures, parameter lists, defaults, or reference prose. Build generation must fail when a configured export is missing its summary, `@remarks`, `@param`, `@returns`, or `@example` documentation. Generated application files are build artifacts and are not committed; generated package READMEs are committed so they ship with and appear beside each package.
 
 ## Package and catalogue contract
 
@@ -93,6 +93,6 @@ The site build must compile the API reference from package source using `scripts
 - [ ] Reference signatures and defaults match the source TSDoc and implementation.
 - [ ] Invalid, empty, boundary, asynchronous, and security-sensitive inputs remain understandable.
 - [ ] Package tests cover the documented success, error, and boundary behaviour.
-- [ ] The documentation manifest contains the item and every demonstrated export; `npm run docs:check` confirms the manifest and source TSDoc compile.
+- [ ] The documentation manifest contains the item and every demonstrated export; `npm run docs:check` confirms the manifest and source TSDoc compile and that package READMEs have not drifted.
 - [ ] `npm run lint`, `npm run build:packages`, and the relevant tests pass.
 - [ ] Keyboard, screen-reader text, and mobile layout have been checked for long code, signatures, parameter names, and previews.

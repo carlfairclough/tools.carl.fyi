@@ -139,13 +139,22 @@ export interface DateRangeOptions {
  * // => "Jan 2024 – Present"
  * ```
  */
-export function formatDateRange(start: Date | string, end: Date | string | null, options: DateRangeOptions = {}): string {
-  const parse = (value: Date | string) => value instanceof Date ? value : new Date(value);
+export function formatDateRange(
+  start: Date | string,
+  end: Date | string | null,
+  options: DateRangeOptions = {},
+): string {
+  const parse = (value: Date | string) => (value instanceof Date ? value : new Date(value));
   const startDate = parse(start);
   const endDate = end ? parse(end) : null;
-  if (!Number.isFinite(startDate.getTime()) || (endDate && !Number.isFinite(endDate.getTime()))) throw new TypeError("date range contains an invalid date");
-  const formatter = new Intl.DateTimeFormat(options.locale ?? "en", { month: options.month ?? "short", year: "numeric", timeZone: "UTC" });
+  if (!Number.isFinite(startDate.getTime()) || (endDate && !Number.isFinite(endDate.getTime())))
+    throw new TypeError("date range contains an invalid date");
+  const formatter = new Intl.DateTimeFormat(options.locale ?? "en", {
+    month: options.month ?? "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const from = formatter.format(startDate);
-  const to = endDate ? formatter.format(endDate) : options.presentLabel ?? "Present";
+  const to = endDate ? formatter.format(endDate) : (options.presentLabel ?? "Present");
   return from === to ? from : from + " – " + to;
 }

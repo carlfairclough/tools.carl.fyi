@@ -29,7 +29,8 @@ export class MemoryCache<Value> implements AsyncCache<Value> {
   constructor(options: { maxEntries?: number; ttlMs?: number } = {}) {
     this.#maxEntries = options.maxEntries ?? 100;
     this.#ttlMs = options.ttlMs ?? Number.POSITIVE_INFINITY;
-    if (!Number.isInteger(this.#maxEntries) || this.#maxEntries < 1) throw new RangeError("maxEntries must be positive");
+    if (!Number.isInteger(this.#maxEntries) || this.#maxEntries < 1)
+      throw new RangeError("maxEntries must be positive");
     if (!(this.#ttlMs > 0)) throw new RangeError("ttlMs must be greater than zero");
   }
 
@@ -68,10 +69,12 @@ export function createCachedAsyncFunction<Arguments extends readonly unknown[], 
     if (cached !== undefined) return cached;
     const existing = pending.get(key);
     if (existing) return existing;
-    const request = operation(...args).then(async (value) => {
-      await options.cache.set(key, value);
-      return value;
-    }).finally(() => pending.delete(key));
+    const request = operation(...args)
+      .then(async (value) => {
+        await options.cache.set(key, value);
+        return value;
+      })
+      .finally(() => pending.delete(key));
     pending.set(key, request);
     return request;
   };

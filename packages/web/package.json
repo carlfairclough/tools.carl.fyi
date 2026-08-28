@@ -1,14 +1,30 @@
 {
   "name": "@carl.fyi/web",
   "version": "0.1.0",
+  "description": "Handle the small, error-prone parts of the web: normalise URLs, validate UUIDs and parse pagination safely.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./http": { "types": "./dist/http.d.ts", "import": "./dist/http.js" },
-    "./identifiers": { "types": "./dist/identifiers.d.ts", "import": "./dist/identifiers.js" },
-    "./url": { "types": "./dist/url.d.ts", "import": "./dist/url.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
+    },
+    "./identifiers": {
+      "types": "./dist/identifiers.d.ts",
+      "import": "./dist/identifiers.js"
+    },
+    "./url": {
+      "types": "./dist/url.d.ts",
+      "import": "./dist/url.js"
+    }
   }
 }

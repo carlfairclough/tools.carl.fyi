@@ -1,12 +1,22 @@
 {
   "name": "@carl.fyi/music",
   "version": "0.1.0",
+  "description": "Turn music URLs, URIs and IDs from major platforms into one consistent, provider-aware format.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./music-identifiers": { "types": "./dist/music-identifiers.d.ts", "import": "./dist/music-identifiers.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./music-identifiers": {
+      "types": "./dist/music-identifiers.d.ts",
+      "import": "./dist/music-identifiers.js"
+    }
   }
 }

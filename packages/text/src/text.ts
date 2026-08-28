@@ -88,16 +88,26 @@ export function markdownToText(markdown: string): string {
 }
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  "#39": "'",
 };
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
     const named = NAMED_ENTITIES[entity.toLowerCase()];
     if (named !== undefined) return named;
-    const numeric = entity[0] === "#"
-      ? Number.parseInt(entity.slice(entity[1]?.toLowerCase() === "x" ? 2 : 1), entity[1]?.toLowerCase() === "x" ? 16 : 10)
-      : Number.NaN;
+    const numeric =
+      entity[0] === "#"
+        ? Number.parseInt(
+            entity.slice(entity[1]?.toLowerCase() === "x" ? 2 : 1),
+            entity[1]?.toLowerCase() === "x" ? 16 : 10,
+          )
+        : Number.NaN;
     return Number.isFinite(numeric) && numeric <= 0x10ffff ? String.fromCodePoint(numeric) : match;
   });
 }
@@ -131,7 +141,12 @@ export function htmlToText(html: string): string {
     .replace(/<[^>]+>/g, " ");
   return decodeEntities(text)
     .split("\n")
-    .map((line) => line.replace(/[ \t\f\v]+/g, " ").replace(/ +([.,;:!?)])/g, "$1").trim())
+    .map((line) =>
+      line
+        .replace(/[ \t\f\v]+/g, " ")
+        .replace(/ +([.,;:!?)])/g, "$1")
+        .trim(),
+    )
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

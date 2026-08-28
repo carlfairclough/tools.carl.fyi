@@ -26,12 +26,15 @@ export function parseIpfsUri(input: string): IpfsLocation {
  *   { gateway: "https://ipfs.io", mode: "path" },
  * );
  */
-export function ipfsToGatewayUrl(input: string, options: {
-  /** HTTP(S) gateway base URL. @defaultValue `"https://ipfs.io"` */
-  gateway?: string;
-  /** Place the CID in the URL path or hostname. @defaultValue `"path"` */
-  mode?: "path" | "subdomain";
-} = {}): string {
+export function ipfsToGatewayUrl(
+  input: string,
+  options: {
+    /** HTTP(S) gateway base URL. @defaultValue `"https://ipfs.io"` */
+    gateway?: string;
+    /** Place the CID in the URL path or hostname. @defaultValue `"path"` */
+    mode?: "path" | "subdomain";
+  } = {},
+): string {
   const source = input.trim().startsWith("ipfs://") ? input.trim() : "ipfs://" + input.trim();
   const location = parseIpfsUri(source);
   const gateway = new URL(options.gateway ?? "https://ipfs.io");

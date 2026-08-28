@@ -28,7 +28,8 @@
     "start": "next start",
     "test:packages": "node --test --experimental-strip-types packages/*/test/*.test.ts",
     "test": "npm run test:packages && npm run build:site && node --test tests/rendered-html.test.mjs",
-    "lint": "npm run docs:generate && eslint . --ignore-pattern dist --ignore-pattern .next"
+    "lint": "npm run docs:generate && eslint . --ignore-pattern dist --ignore-pattern .next",
+    "watch": "onchange -f add -f change --exclude-path .gitignore '**/*' -- prettier --write --ignore-unknown {{changed}}"
   },
   "dependencies": {
     "next": "16.2.6",
@@ -47,6 +48,8 @@
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "16.4.0",
+    "onchange": "^7.1.0",
+    "prettier": "^3.9.6",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.59.3"

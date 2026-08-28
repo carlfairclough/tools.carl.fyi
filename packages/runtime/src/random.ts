@@ -12,8 +12,10 @@ export interface RandomStringOptions {
 export function randomString(options: RandomStringOptions = {}): string {
   const length = options.length ?? 16;
   const alphabet = [...(options.alphabet ?? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")];
-  if (!Number.isInteger(length) || length < 1 || length > 4096) throw new RangeError("length must be between 1 and 4096");
-  if (alphabet.length < 2 || alphabet.length > 256 || new Set(alphabet).size !== alphabet.length) throw new TypeError("alphabet must contain 2 to 256 unique characters");
+  if (!Number.isInteger(length) || length < 1 || length > 4096)
+    throw new RangeError("length must be between 1 and 4096");
+  if (alphabet.length < 2 || alphabet.length > 256 || new Set(alphabet).size !== alphabet.length)
+    throw new TypeError("alphabet must contain 2 to 256 unique characters");
   const randomBytes = options.randomBytes ?? ((size) => globalThis.crypto.getRandomValues(new Uint8Array(size)));
   const ceiling = 256 - (256 % alphabet.length);
   let output = "";

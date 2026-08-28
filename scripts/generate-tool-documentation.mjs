@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import prettier from "prettier";
 import ts from "typescript";
 
 const projectRoot = process.cwd();
 const outputPath = path.join(projectRoot, "app/generated/tool-documentation.ts");
+const prettierConfig = (await prettier.resolveConfig(path.join(projectRoot, "package.json"))) ?? {};
 
 // This is intentionally only an association manifest. All displayed signatures,
 // prose, parameters, defaults, errors, and examples come from package source.
@@ -67,9 +69,14 @@ const manifest = {
   },
 };
 
-const sourcePaths = [...new Set(Object.entries(manifest).flatMap(([packageSlug, tools]) =>
-  Object.values(tools).map(({ source }) => path.join(projectRoot, `packages/${packageSlug}/src/${source}`)),
-))];
+const packageSlugs = Object.keys(manifest);
+const sourcePaths = packageSlugs.flatMap((packageSlug) => {
+  const sourceDirectory = path.join(projectRoot, "packages", packageSlug, "src");
+  return fs
+    .readdirSync(sourceDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => path.join(sourceDirectory, entry.name));
+});
 
 const program = ts.createProgram(sourcePaths, {
   target: ts.ScriptTarget.ES2022,
@@ -82,7 +89,10 @@ const checker = program.getTypeChecker();
 
 function textOf(comment) {
   return (ts.getTextOfJSDocComment(comment) ?? "")
-    .replace(/\{@link\s+([^\s}|]+)(?:\s*\|\s*([^}]+))?\}/g, (_match, target, label) => `\`${(label ?? target).trim()}\``)
+    .replace(
+      /\{@link\s+([^\s}|]+)(?:\s*\|\s*([^}]+))?\}/g,
+      (_match, target, label) => `\`${(label ?? target).trim()}\``,
+    )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -112,12 +122,16 @@ function documentationFor(node, label) {
   if (!returns) throw new Error(`${label} is missing @returns`);
   if (!example) throw new Error(`${label} is missing @example`);
 
-  const parameters = new Map(values("param").map((tag) => [tag.name?.getText(), textOf(tag.comment).replace(/^-\s*/, "")]));
+  const parameters = new Map(
+    values("param").map((tag) => [tag.name?.getText(), textOf(tag.comment).replace(/^-\s*/, "")]),
+  );
   return {
     summary,
     remarks,
     returns,
-    throws: values("throws").map((tag) => textOf(tag.comment)).filter(Boolean),
+    throws: values("throws")
+      .map((tag) => textOf(tag.comment))
+      .filter(Boolean),
     example,
     parameters,
   };
@@ -136,8 +150,10 @@ function localPropertyDeclarations(type) {
   const value = checker.getNonNullableType(type);
   if (value.isUnion()) return value.types.flatMap(localPropertyDeclarations);
   return checker.getPropertiesOfType(value).flatMap((symbol) => {
-    const declaration = symbol.declarations?.find((candidate) =>
-      ts.isPropertySignature(candidate) && candidate.getSourceFile().fileName.startsWith(path.join(projectRoot, "packages/")),
+    const declaration = symbol.declarations?.find(
+      (candidate) =>
+        ts.isPropertySignature(candidate) &&
+        candidate.getSourceFile().fileName.startsWith(path.join(projectRoot, "packages/")),
     );
     return declaration ? [{ symbol, declaration }] : [];
   });
@@ -182,9 +198,11 @@ function nestedParameters(type, rootName) {
 }
 
 function functionDocumentation(sourceFile, exportName) {
-  const declaration = sourceFile.statements.find((statement) =>
-    ts.isFunctionDeclaration(statement) && statement.name?.text === exportName &&
-    statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
+  const declaration = sourceFile.statements.find(
+    (statement) =>
+      ts.isFunctionDeclaration(statement) &&
+      statement.name?.text === exportName &&
+      statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
   );
   if (!declaration) throw new Error(`${sourceFile.fileName} does not export ${exportName}`);
 
@@ -221,38 +239,243 @@ function functionDocumentation(sourceFile, exportName) {
 }
 
 function compilePackage(packageSlug, tools) {
-  return Object.fromEntries(Object.entries(tools).map(([toolId, entry]) => {
-    const sourcePath = path.join(projectRoot, `packages/${packageSlug}/src/${entry.source}`);
-    const sourceFile = program.getSourceFile(sourcePath);
-    if (!sourceFile) throw new Error(`Unable to load ${sourcePath}`);
-    const sourceSlug = entry.source.replace(/\.ts$/, "");
-    return [toolId, {
-      module: sourceSlug === "index" ? `@carl.fyi/${packageSlug}` : `@carl.fyi/${packageSlug}/${sourceSlug}`,
-      functions: entry.exports.map((exportName) => functionDocumentation(sourceFile, exportName)),
-    }];
-  }));
+  return Object.fromEntries(
+    Object.entries(tools).map(([toolId, entry]) => {
+      const sourcePath = path.join(projectRoot, `packages/${packageSlug}/src/${entry.source}`);
+      const sourceFile = program.getSourceFile(sourcePath);
+      if (!sourceFile) throw new Error(`Unable to load ${sourcePath}`);
+      const sourceSlug = entry.source.replace(/\.ts$/, "");
+      return [
+        toolId,
+        {
+          module: sourceSlug === "index" ? `@carl.fyi/${packageSlug}` : `@carl.fyi/${packageSlug}/${sourceSlug}`,
+          functions: entry.exports.map((exportName) => functionDocumentation(sourceFile, exportName)),
+        },
+      ];
+    }),
+  );
 }
 
-const compiled = Object.fromEntries(Object.entries(manifest).map(([packageSlug, tools]) =>
-  [packageSlug, compilePackage(packageSlug, tools)],
-));
+const compiled = Object.fromEntries(
+  Object.entries(manifest).map(([packageSlug, tools]) => [packageSlug, compilePackage(packageSlug, tools)]),
+);
 
-const generatedPackages = Object.entries(compiled).map(([packageSlug, documentation]) => {
-  const typePrefix = packageSlug[0].toUpperCase() + packageSlug.slice(1);
-  return `export const ${packageSlug}ToolDocumentation = ${JSON.stringify(documentation, null, 2)} as const satisfies Record<string, ToolDocumentation>;
+const generatedPackages = Object.entries(compiled)
+  .map(([packageSlug, documentation]) => {
+    const typePrefix = packageSlug[0].toUpperCase() + packageSlug.slice(1);
+    return `export const ${packageSlug}ToolDocumentation = ${JSON.stringify(documentation, null, 2)} as const satisfies Record<string, ToolDocumentation>;
 export type ${typePrefix}ToolId = keyof typeof ${packageSlug}ToolDocumentation;`;
-}).join("\n\n");
+  })
+  .join("\n\n");
 
-const generated = `// Generated by scripts/generate-tool-documentation.mjs. Do not edit by hand.
+const generatedSource = `// Generated by scripts/generate-tool-documentation.mjs. Do not edit by hand.
 import type { ToolDocumentation } from "../tool-documentation";
 
 ${generatedPackages}
 `;
+const generated = await prettier.format(generatedSource, { ...prettierConfig, parser: "typescript" });
+
+function markdownCell(value) {
+  return String(value).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
+function markdownCode(value) {
+  const text = String(value);
+  const delimiter = text.includes("``") ? "```" : text.includes("`") ? "``" : "`";
+  return `${delimiter}${text}${delimiter}`;
+}
+
+function sourceModule(packageSlug, sourceFile) {
+  const sourceSlug = path.basename(sourceFile.fileName, ".ts");
+  return sourceSlug === "index" ? `@carl.fyi/${packageSlug}` : `@carl.fyi/${packageSlug}/${sourceSlug}`;
+}
+
+function exportKind(symbol) {
+  const flags = symbol.flags;
+  if (flags & ts.SymbolFlags.Class) return "class";
+  if (flags & ts.SymbolFlags.Function) return "function";
+  if (flags & ts.SymbolFlags.Interface) return "interface";
+  if (flags & ts.SymbolFlags.TypeAlias) return "type";
+  if (flags & ts.SymbolFlags.Enum) return "enum";
+  if (flags & ts.SymbolFlags.Variable) return "value";
+  return "export";
+}
+
+function packageExports(packageSlug) {
+  const indexPath = path.join(projectRoot, "packages", packageSlug, "src", "index.ts");
+  const sourceFile = program.getSourceFile(indexPath);
+  const moduleSymbol = sourceFile && checker.getSymbolAtLocation(sourceFile);
+  if (!sourceFile || !moduleSymbol) throw new Error(`Unable to resolve public exports for ${packageSlug}`);
+
+  return checker
+    .getExportsOfModule(moduleSymbol)
+    .map((exportedSymbol) => {
+      const symbol =
+        exportedSymbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exportedSymbol) : exportedSymbol;
+      const declaration = symbol.declarations?.find((candidate) =>
+        candidate.getSourceFile().fileName.startsWith(path.join(projectRoot, "packages", packageSlug, "src")),
+      );
+      const description = ts.displayPartsToString(symbol.getDocumentationComment(checker)).replace(/\s+/g, " ").trim();
+      return {
+        name: exportedSymbol.name,
+        kind: exportKind(symbol),
+        module: declaration ? sourceModule(packageSlug, declaration.getSourceFile()) : `@carl.fyi/${packageSlug}`,
+        description: description || `Public ${exportKind(symbol)} exported by this package.`,
+      };
+    })
+    .sort((left, right) => left.module.localeCompare(right.module) || left.name.localeCompare(right.name));
+}
+
+function entryPointRows(packageJson) {
+  return Object.keys(packageJson.exports).map((subpath) => {
+    const importPath = subpath === "." ? packageJson.name : `${packageJson.name}/${subpath.replace(/^\.\//, "")}`;
+    return `| ${markdownCode(importPath)} | ${subpath === "." ? "All public exports" : "Focused subpath import"} |`;
+  });
+}
+
+function functionReference(api, packageName) {
+  const parameterRows = api.parameters.length
+    ? [
+        "| Parameter | Type | Description |",
+        "| --- | --- | --- |",
+        ...api.parameters.map((parameter) => {
+          const name = `${parameter.name}${parameter.optional ? " (optional)" : ""}`;
+          const defaultValue = parameter.defaultValue ? ` Default: ${markdownCode(parameter.defaultValue)}.` : "";
+          return `| ${markdownCode(name)} | ${markdownCell(markdownCode(parameter.type))} | ${markdownCell(parameter.description)}${defaultValue} |`;
+        }),
+      ].join("\n")
+    : "This function takes no parameters.";
+  const throws = api.throws?.length
+    ? `\n\n**Throws**\n\n${api.throws.map((statement) => `- ${statement}`).join("\n")}`
+    : "";
+
+  return `### ${markdownCode(api.name)}
+
+\`\`\`ts
+${api.signature}
+\`\`\`
+
+${api.summary}
+
+${api.remarks}
+
+${parameterRows}
+
+**Returns:** ${api.returns}${throws}
+
+**Example**
+
+\`\`\`ts
+import { ${api.name} } from "${packageName}";
+
+${api.example}
+\`\`\``;
+}
+
+function packageReadme(packageSlug, documentation) {
+  const packageDirectory = path.join(projectRoot, "packages", packageSlug);
+  const packageJson = JSON.parse(fs.readFileSync(path.join(packageDirectory, "package.json"), "utf8"));
+  const publicExports = packageExports(packageSlug);
+  const documentedModules = Object.values(documentation);
+  const firstModule = documentedModules[0];
+  const firstFunctions = firstModule.functions.map(({ name }) => name).join(", ");
+  const packageDependencies = [
+    ...Object.entries(packageJson.dependencies ?? {}).map(
+      ([name, version]) => `${markdownCode(name)} ${markdownCode(version)}`,
+    ),
+    ...Object.entries(packageJson.peerDependencies ?? {}).map(
+      ([name, version]) => `${markdownCode(name)} ${markdownCode(version)} (peer dependency)`,
+    ),
+  ];
+  const dependencySection = packageDependencies.length
+    ? `\n\n## Requirements\n\n${packageDependencies.map((dependency) => `- ${dependency}`).join("\n")}`
+    : "";
+  const apiReference = documentedModules
+    .map(
+      (tool) => `## ${markdownCode(tool.module)}
+
+${tool.functions.map((api) => functionReference(api, packageJson.name)).join("\n\n")}`,
+    )
+    .join("\n\n");
+
+  return `<!-- Generated from package.json and src TSDoc by scripts/generate-tool-documentation.mjs. Do not edit by hand. -->
+
+# ${packageJson.name}
+
+${packageJson.description}
+
+[Interactive documentation](https://tools.carl.fyi/packages/${packageSlug})
+
+## Install
+
+\`\`\`sh
+npm install ${packageJson.name}
+\`\`\`
+
+## Quick start
+
+\`\`\`ts
+import { ${firstFunctions} } from "${packageJson.name}";
+
+${firstModule.functions.map(({ example }) => example).join("\n\n")}
+\`\`\`
+
+## Entry points
+
+| Import | Purpose |
+| --- | --- |
+${entryPointRows(packageJson).join("\n")}
+
+All entry points are ESM, side-effect-free, and include TypeScript declarations.${dependencySection}
+
+## Public API
+
+This is the complete export inventory. The detailed reference below mirrors the APIs demonstrated on the documentation website; its signatures, descriptions, defaults, errors, and examples are compiled from the package source.
+
+| Export | Kind | Import from | Description |
+| --- | --- | --- | --- |
+${publicExports
+  .map(
+    (item) =>
+      `| ${markdownCode(item.name)} | ${item.kind} | ${markdownCode(item.module)} | ${markdownCell(item.description)} |`,
+  )
+  .join("\n")}
+
+# API reference
+
+${apiReference}
+
+## License
+
+[MIT](./LICENSE)
+`;
+}
+
+const generatedReadmes = await Promise.all(
+  Object.entries(compiled).map(async ([packageSlug, documentation]) => ({
+    path: path.join(projectRoot, "packages", packageSlug, "README.md"),
+    content: await prettier.format(packageReadme(packageSlug, documentation), {
+      ...prettierConfig,
+      parser: "markdown",
+    }),
+  })),
+);
 
 if (process.argv.includes("--check")) {
-  console.log("Tool documentation manifest and source TSDoc are valid.");
+  const staleReadmes = generatedReadmes
+    .filter(
+      ({ path: readmePath, content }) => !fs.existsSync(readmePath) || fs.readFileSync(readmePath, "utf8") !== content,
+    )
+    .map(({ path: readmePath }) => path.relative(projectRoot, readmePath));
+  if (staleReadmes.length) {
+    throw new Error(
+      `Generated package documentation is stale:\n${staleReadmes.join("\n")}\nRun npm run docs:generate.`,
+    );
+  }
+  console.log("Tool documentation manifest, source TSDoc, and package READMEs are valid.");
 } else {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, generated);
-  console.log(`Generated ${path.relative(projectRoot, outputPath)}`);
+  for (const { path: readmePath, content } of generatedReadmes) fs.writeFileSync(readmePath, content);
+  console.log(`Generated ${path.relative(projectRoot, outputPath)} and ${generatedReadmes.length} package READMEs`);
 }

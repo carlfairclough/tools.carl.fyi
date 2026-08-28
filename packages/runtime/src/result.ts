@@ -15,8 +15,11 @@ export const isErr = <T, E>(result: Result<T, E>): result is { ok: false; error:
  * if (parsed.ok) console.log(parsed.value);
  */
 export function fromThrowable<T, E = unknown>(operation: () => T, mapError?: (error: unknown) => E): Result<T, E> {
-  try { return ok(operation()); }
-  catch (error) { return err(mapError ? mapError(error) : error as E); }
+  try {
+    return ok(operation());
+  } catch (error) {
+    return err(mapError ? mapError(error) : (error as E));
+  }
 }
 
 /** Capture a rejected promise in a typed `Result`.
@@ -28,7 +31,13 @@ export function fromThrowable<T, E = unknown>(operation: () => T, mapError?: (er
  * const response = await fromPromise(() => fetch("/api/status"), String);
  * if (!response.ok) console.error(response.error);
  */
-export async function fromPromise<T, E = unknown>(operation: Promise<T> | (() => Promise<T>), mapError?: (error: unknown) => E): Promise<Result<T, E>> {
-  try { return ok(await (typeof operation === "function" ? operation() : operation)); }
-  catch (error) { return err(mapError ? mapError(error) : error as E); }
+export async function fromPromise<T, E = unknown>(
+  operation: Promise<T> | (() => Promise<T>),
+  mapError?: (error: unknown) => E,
+): Promise<Result<T, E>> {
+  try {
+    return ok(await (typeof operation === "function" ? operation() : operation));
+  } catch (error) {
+    return err(mapError ? mapError(error) : (error as E));
+  }
 }

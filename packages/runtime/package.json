@@ -1,15 +1,34 @@
 {
   "name": "@carl.fyi/runtime",
   "version": "0.1.0",
+  "description": "Keep application plumbing predictable with retries, debouncing, typed results, caching and secure random codes.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./async": { "types": "./dist/async.d.ts", "import": "./dist/async.js" },
-    "./cache": { "types": "./dist/cache.d.ts", "import": "./dist/cache.js" },
-    "./random": { "types": "./dist/random.d.ts", "import": "./dist/random.js" },
-    "./result": { "types": "./dist/result.d.ts", "import": "./dist/result.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./async": {
+      "types": "./dist/async.d.ts",
+      "import": "./dist/async.js"
+    },
+    "./cache": {
+      "types": "./dist/cache.d.ts",
+      "import": "./dist/cache.js"
+    },
+    "./random": {
+      "types": "./dist/random.d.ts",
+      "import": "./dist/random.js"
+    },
+    "./result": {
+      "types": "./dist/result.d.ts",
+      "import": "./dist/result.js"
+    }
   }
 }

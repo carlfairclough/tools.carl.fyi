@@ -39,7 +39,10 @@ export function normalizeUuid(value: string, options: UuidOptions = {}): string 
 }
 
 /** Validate, deduplicate, and preserve the first-seen order of identifiers. */
-export function uniqueValidIdentifiers(values: Iterable<unknown>, validate: (value: unknown) => value is string = isUuid): string[] {
+export function uniqueValidIdentifiers(
+  values: Iterable<unknown>,
+  validate: (value: unknown) => value is string = isUuid,
+): string[] {
   const result: string[] = [];
   const seen = new Set<string>();
   for (const value of values) {

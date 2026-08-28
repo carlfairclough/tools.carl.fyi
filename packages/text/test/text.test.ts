@@ -27,14 +27,16 @@ test("slugify normalises accents, bounds length, and supports a fallback", () =>
 
 test("HTML and Markdown cleaners preserve readable content", () => {
   assert.equal(
-    htmlToText("<head><title>Ignore</title></head><h1>Hello &amp; welcome</h1><script>bad()</script><p>One <b>thing</b>.</p>"),
+    htmlToText(
+      "<head><title>Ignore</title></head><h1>Hello &amp; welcome</h1><script>bad()</script><p>One <b>thing</b>.</p>",
+    ),
     "Hello & welcome\nOne thing.",
   );
   assert.equal(markdownToText("# Hello\n\n- **One** [link](https://example.com)\n- `two`"), "Hello\n\nOne link\ntwo");
 });
 
 test("file helpers sanitise names and reject unsafe relative paths", () => {
-  assert.equal(sanitizeFileName(' report: Q3/Q4?.pdf '), "report-Q3-Q4-.pdf");
+  assert.equal(sanitizeFileName(" report: Q3/Q4?.pdf "), "report-Q3-Q4-.pdf");
   assert.equal(sanitizeFileName("meeting notes.txt", { replacement: "_" }), "meeting_notes.txt");
   assert.equal(sanitizeFileName("meeting notes/"), "meeting-notes");
   assert.equal(sanitizeFileName("meeting notes\\"), "meeting-notes");
@@ -71,17 +73,29 @@ test("Markdown paths remain safe and extension-aware", () => {
 
 test("Markdown note links avoid code, images, and ordinary links", () => {
   const tick = String.fromCharCode(96);
-  const markdown = "[notes/old] [site](https://example.com) ![image](/x.png) " + tick + "[inline]" + tick + "\n~~~\n[code]\n~~~";
-  assert.deepEqual(findMarkdownNoteLinks(markdown).map((link) => link.text), ["notes/old"]);
+  const markdown =
+    "[notes/old] [site](https://example.com) ![image](/x.png) " + tick + "[inline]" + tick + "\n~~~\n[code]\n~~~";
+  assert.deepEqual(
+    findMarkdownNoteLinks(markdown).map((link) => link.text),
+    ["notes/old"],
+  );
   assert.deepEqual(renameMarkdownNoteLinks(markdown, "notes/old.md", "notes/new.md"), {
-    value: markdown.replace("[notes/old]", "[notes/new]"), changed: true, replacements: 1,
+    value: markdown.replace("[notes/old]", "[notes/new]"),
+    changed: true,
+    replacements: 1,
   });
 });
 
 test("rich text rendering escapes content and permits only HTTP links", () => {
   const html = richTextToHtml([
     { type: "heading", level: 2, children: [{ text: "Hello <world>", bold: true }] },
-    { type: "paragraph", children: [{ text: "safe", link: "javascript:alert(1)" }, { text: " link", link: "https://example.com" }] },
+    {
+      type: "paragraph",
+      children: [
+        { text: "safe", link: "javascript:alert(1)" },
+        { text: " link", link: "https://example.com" },
+      ],
+    },
   ]);
   assert.match(html, /<h2><strong>Hello &lt;world&gt;<\/strong><\/h2>/);
   assert.doesNotMatch(html, /javascript:/);

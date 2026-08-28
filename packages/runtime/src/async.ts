@@ -39,8 +39,15 @@ export function debounce<Arguments extends unknown[], Result>(
     if (timer) clearTimeout(timer);
     timer = setTimeout(invoke, waitMs);
   } as DebouncedFunction<Arguments, Result>;
-  debounced.cancel = () => { if (timer) clearTimeout(timer); timer = undefined; latestArgs = undefined; };
-  debounced.flush = () => { if (timer) clearTimeout(timer); return invoke(); };
+  debounced.cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    latestArgs = undefined;
+  };
+  debounced.flush = () => {
+    if (timer) clearTimeout(timer);
+    return invoke();
+  };
   debounced.pending = () => timer !== undefined;
   return debounced;
 }
@@ -78,7 +85,10 @@ export interface BackoffOptions {
  * const delays = [0, 1, 2].map((attempt) => backoffDelay(attempt, { baseDelayMs: 250, jitter: 0 }));
  * // [250, 500, 1000]
  */
-export function backoffDelay(attempt: number, options: Pick<BackoffOptions, "baseDelayMs" | "factor" | "maxDelayMs" | "jitter" | "random"> = {}): number {
+export function backoffDelay(
+  attempt: number,
+  options: Pick<BackoffOptions, "baseDelayMs" | "factor" | "maxDelayMs" | "jitter" | "random"> = {},
+): number {
   if (!Number.isInteger(attempt) || attempt < 0) throw new RangeError("attempt must be a non-negative integer");
   const base = options.baseDelayMs ?? 200;
   const factor = options.factor ?? 2;
@@ -101,7 +111,10 @@ export function backoffDelay(attempt: number, options: Pick<BackoffOptions, "bas
  *   baseDelayMs: 250,
  * });
  */
-export async function withBackoff<T>(operation: (attempt: number) => Promise<T>, options: BackoffOptions = {}): Promise<T> {
+export async function withBackoff<T>(
+  operation: (attempt: number) => Promise<T>,
+  options: BackoffOptions = {},
+): Promise<T> {
   const retries = Math.max(0, Math.floor(options.retries ?? 3));
   const sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
   for (let attempt = 0; ; attempt += 1) {

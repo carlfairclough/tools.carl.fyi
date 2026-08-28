@@ -52,10 +52,7 @@ export function ethereumAddressStorageKey(address: string): string {
  *   trailingChars: 4,
  * });
  */
-export function ethereumAddress(
-  address: string,
-  options: EthereumAddressOptions = {},
-): string {
+export function ethereumAddress(address: string, options: EthereumAddressOptions = {}): string {
   const value = address.trim();
   if (!isEthereumAddress(value)) throw new TypeError("Invalid Ethereum address");
   return truncateIdentifier(value, {
@@ -65,10 +62,7 @@ export function ethereumAddress(
   });
 }
 
-export function truncateEthereumAddress(
-  address: string,
-  options: TruncateEthereumAddressOptions = {},
-): string {
+export function truncateEthereumAddress(address: string, options: TruncateEthereumAddressOptions = {}): string {
   return ethereumAddress(address, options);
 }
 

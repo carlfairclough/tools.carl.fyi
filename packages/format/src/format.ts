@@ -136,15 +136,22 @@ export interface DurationOptions {
   style?: "clock" | "short";
   /** Append a three-digit millisecond fraction in clock style. @defaultValue `false` */
   includeMilliseconds?: boolean;
+  /** Convert complete seven-day spans into weeks. @defaultValue `true` */
+  showWeeks?: boolean;
+  /** Convert complete 365-day spans into fixed elapsed years. @defaultValue `true` */
+  showYears?: boolean;
 }
 
 /**
  * Format a non-negative duration from milliseconds.
  *
  * @remarks
- * Clock output includes days when necessary and can retain the millisecond
- * remainder. Short output emits at most the two largest non-zero units and
- * intentionally ignores `includeMilliseconds`.
+ * Clock output includes years, weeks, and days when necessary and can retain
+ * the millisecond remainder. A year is a fixed 365-day elapsed-time unit, not
+ * a calendar year; a week is exactly seven days. Short output emits at most
+ * the two largest non-zero units and intentionally ignores
+ * `includeMilliseconds`. Set `showWeeks` or `showYears` to `false` to retain
+ * those spans in the next smaller enabled day-based unit.
  *
  * @param milliseconds - The non-negative finite elapsed duration.
  * @param options - Output style and millisecond visibility.
@@ -153,27 +160,47 @@ export interface DurationOptions {
  *
  * @example
  * ```ts
- * formatDuration(65_250, { includeMilliseconds: true });
- * // => "1:05.250"
+ * formatDuration(33_019_506_250, { includeMilliseconds: true });
+ * // => "1y 2w 3d 04:05:06.250"
  * ```
  */
 export function formatDuration(milliseconds: number, options: DurationOptions = {}): string {
-  if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new RangeError("milliseconds must be non-negative and finite");
+  if (!Number.isFinite(milliseconds) || milliseconds < 0)
+    throw new RangeError("milliseconds must be non-negative and finite");
   const style = options.style ?? "clock";
   const wholeSeconds = Math.floor(milliseconds / 1000);
-  const days = Math.floor(wholeSeconds / 86400);
+  const totalDays = Math.floor(wholeSeconds / 86400);
+  const showYears = options.showYears ?? true;
+  const showWeeks = options.showWeeks ?? true;
+  const years = showYears ? Math.floor(totalDays / 365) : 0;
+  const daysAfterYears = showYears ? totalDays % 365 : totalDays;
+  const weeks = showWeeks ? Math.floor(daysAfterYears / 7) : 0;
+  const days = showWeeks ? daysAfterYears % 7 : daysAfterYears;
   const hours = Math.floor((wholeSeconds % 86400) / 3600);
   const minutes = Math.floor((wholeSeconds % 3600) / 60);
   const seconds = wholeSeconds % 60;
   if (style === "short") {
-    return [[days, "d"], [hours, "h"], [minutes, "m"], [seconds, "s"]]
-      .filter(([value]) => Number(value) > 0)
-      .slice(0, 2)
-      .map(([value, unit]) => `${value}${unit}`)
-      .join(" ") || "0s";
+    return (
+      [
+        [years, "y"],
+        [weeks, "w"],
+        [days, "d"],
+        [hours, "h"],
+        [minutes, "m"],
+        [seconds, "s"],
+      ]
+        .filter(([value]) => Number(value) > 0)
+        .slice(0, 2)
+        .map(([value, unit]) => `${value}${unit}`)
+        .join(" ") || "0s"
+    );
   }
-  const prefix = days ? `${days}d ` : "";
-  const clock = `${days || hours ? String(hours).padStart(2, "0") + ":" : ""}${String(minutes).padStart(days || hours ? 2 : 1, "0")}:${String(seconds).padStart(2, "0")}`;
+  const elapsedDate = [years ? `${years}y` : "", weeks ? `${weeks}w` : "", days ? `${days}d` : ""]
+    .filter(Boolean)
+    .join(" ");
+  const prefix = elapsedDate ? `${elapsedDate} ` : "";
+  const hasElapsedDate = years > 0 || weeks > 0 || days > 0;
+  const clock = `${hasElapsedDate || hours ? String(hours).padStart(2, "0") + ":" : ""}${String(minutes).padStart(hasElapsedDate || hours ? 2 : 1, "0")}:${String(seconds).padStart(2, "0")}`;
   const fraction = options.includeMilliseconds ? `.${String(Math.floor(milliseconds % 1000)).padStart(3, "0")}` : "";
   return `${prefix}${clock}${fraction}`;
 }
@@ -188,13 +215,74 @@ export interface TimeAgoOptions {
   numeric?: Intl.RelativeTimeFormatNumeric;
 }
 
+const relativeTimeUnits: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ["year", 31536000],
+  ["month", 2592000],
+  ["week", 604800],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+  ["second", 1],
+];
+
+function splitRelativeTemplate(parts: Intl.RelativeTimeFormatPart[]): [string, string] {
+  const marker = "\u0000";
+  let foundNumber = false;
+  const template = parts
+    .map((part) => {
+      if (part.type === "literal") return part.value;
+      if (foundNumber) return "";
+      foundNumber = true;
+      return marker;
+    })
+    .join("");
+  const [before = "", after = ""] = template.split(marker);
+  return [before, after];
+}
+
+function commonPrefix(left: string, right: string): string {
+  let length = 0;
+  while (length < left.length && left[length] === right[length]) length += 1;
+  return left.slice(0, length);
+}
+
+function commonSuffix(left: string, right: string): string {
+  let length = 0;
+  while (length < left.length && length < right.length && left.at(-length - 1) === right.at(-length - 1)) length += 1;
+  return length ? left.slice(-length) : "";
+}
+
+function formatCompoundRelativeTime(
+  locale: string | undefined,
+  direction: -1 | 1,
+  primary: [Intl.RelativeTimeFormatUnit, number],
+  secondary: [Intl.RelativeTimeFormatUnit, number],
+): string {
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  const future = splitRelativeTemplate(formatter.formatToParts(primary[1], primary[0]));
+  const past = splitRelativeTemplate(formatter.formatToParts(-primary[1], primary[0]));
+  const selected = direction === 1 ? future : past;
+  const sharedBefore = commonSuffix(future[0], past[0]);
+  const sharedAfter = commonPrefix(future[1], past[1]);
+  const prefix = selected[0].slice(0, selected[0].length - sharedBefore.length);
+  const suffix = selected[1].slice(sharedAfter.length);
+  const duration = new Intl.ListFormat(locale, { style: "short", type: "unit" }).format([
+    new Intl.NumberFormat(locale, { style: "unit", unit: primary[0], unitDisplay: "short" }).format(primary[1]),
+    new Intl.NumberFormat(locale, { style: "unit", unit: secondary[0], unitDisplay: "short" }).format(secondary[1]),
+  ]);
+  return `${prefix}${duration}${suffix}`;
+}
+
 /**
  * Describe a date relative to an injectable reference clock.
  *
  * @remarks
  * The largest applicable unit from years through seconds is selected using
- * fixed unit lengths, then rounded to the nearest whole unit. Inject `now` for
- * deterministic output; this is human-readable approximation, not calendar math.
+ * fixed unit lengths. While there is one complete leading unit, a completed
+ * remainder is included (for example, 90 minutes becomes 1 hr, 30 min). From
+ * two leading units onward, the value is truncated (2 hr, 15 min becomes 2
+ * hours). Inject `now` for deterministic output; this is a human-readable
+ * approximation, not calendar math.
  *
  * @param value - The target date or millisecond timestamp.
  * @param options - Reference clock, locale, and numeric wording.
@@ -210,10 +298,25 @@ export interface TimeAgoOptions {
  */
 export function formatTimeAgo(value: Date | number, options: TimeAgoOptions = {}): string {
   const timestamp = value instanceof Date ? value.getTime() : value;
-  const now = options.now instanceof Date ? options.now.getTime() : options.now ?? Date.now();
+  const now = options.now instanceof Date ? options.now.getTime() : (options.now ?? Date.now());
   if (!Number.isFinite(timestamp) || !Number.isFinite(now)) throw new TypeError("dates must be valid");
   const seconds = (timestamp - now) / 1000;
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
-  const [unit, divisor] = units.find(([, size]) => Math.abs(seconds) >= size) ?? units.at(-1)!;
-  return new Intl.RelativeTimeFormat(options.locale, { numeric: options.numeric ?? "auto" }).format(Math.round(seconds / divisor), unit);
+  const unitIndex = relativeTimeUnits.findIndex(([, size]) => Math.abs(seconds) >= size);
+  const primaryIndex = unitIndex === -1 ? relativeTimeUnits.length - 1 : unitIndex;
+  const [unit, divisor] = relativeTimeUnits[primaryIndex]!;
+  const magnitude = Math.trunc(Math.abs(seconds) / divisor);
+  const formatter = new Intl.RelativeTimeFormat(options.locale, { numeric: options.numeric ?? "auto" });
+  if (magnitude === 1) {
+    const remainder = Math.abs(seconds) - divisor;
+    const secondary = relativeTimeUnits.slice(primaryIndex + 1).find(([, size]) => Math.trunc(remainder / size) > 0);
+    if (secondary) {
+      return formatCompoundRelativeTime(
+        options.locale,
+        seconds < 0 ? -1 : 1,
+        [unit, magnitude],
+        [secondary[0], Math.trunc(remainder / secondary[1])],
+      );
+    }
+  }
+  return formatter.format(seconds < 0 ? -magnitude : magnitude, unit);
 }

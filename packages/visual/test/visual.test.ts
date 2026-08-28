@@ -33,9 +33,16 @@ test("scatter layout is deterministic, bounded, and collision-aware", () => {
 
 test("scatter layout respects exclusion rectangles", () => {
   const avoid = { x: 200, y: 100, width: 400, height: 400 };
-  const result = scatterImageLayout([{ id: "one", aspectRatio: 1 }], { width: 1000, height: 600 }, {
-    seed: "avoid", avoid: [avoid], minSizeRatio: 0.15, maxSizeRatio: 0.15,
-  });
+  const result = scatterImageLayout(
+    [{ id: "one", aspectRatio: 1 }],
+    { width: 1000, height: 600 },
+    {
+      seed: "avoid",
+      avoid: [avoid],
+      minSizeRatio: 0.15,
+      maxSizeRatio: 0.15,
+    },
+  );
   assert.equal(result.placements.length, 1);
   assert.equal(rectanglesOverlap(result.placements[0], avoid, 8), false);
 });

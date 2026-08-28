@@ -30,11 +30,71 @@ type Candidate = Keyword;
 
 const TOKEN = /[A-Za-z0-9][A-Za-z0-9+#./-]*/g;
 const STOPWORDS = new Set([
-  "a", "about", "all", "also", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by",
-  "can", "could", "do", "does", "for", "from", "had", "has", "have", "having", "help", "in", "including",
-  "is", "it", "its", "may", "more", "must", "need", "new", "not", "of", "on", "or", "our", "per", "plus",
-  "that", "the", "their", "they", "this", "to", "use", "used", "using", "was", "we", "well", "were", "what",
-  "when", "where", "which", "who", "will", "with", "would", "you", "your",
+  "a",
+  "about",
+  "all",
+  "also",
+  "an",
+  "and",
+  "any",
+  "are",
+  "as",
+  "at",
+  "be",
+  "been",
+  "but",
+  "by",
+  "can",
+  "could",
+  "do",
+  "does",
+  "for",
+  "from",
+  "had",
+  "has",
+  "have",
+  "having",
+  "help",
+  "in",
+  "including",
+  "is",
+  "it",
+  "its",
+  "may",
+  "more",
+  "must",
+  "need",
+  "new",
+  "not",
+  "of",
+  "on",
+  "or",
+  "our",
+  "per",
+  "plus",
+  "that",
+  "the",
+  "their",
+  "they",
+  "this",
+  "to",
+  "use",
+  "used",
+  "using",
+  "was",
+  "we",
+  "well",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "who",
+  "will",
+  "with",
+  "would",
+  "you",
+  "your",
 ]);
 
 export function tokenizeForCoverage(text: string): Token[] {
@@ -126,11 +186,12 @@ export function analyzeKeywordCoverage(
   const coveragePercent = keywords.length === 0 ? 100 : Math.round((covered.length / keywords.length) * 100);
   const named = missing.slice(0, 5).map((keyword) => keyword.display);
   const overflow = Math.max(0, missing.length - named.length);
-  const summary = keywords.length === 0
-    ? "No distinct keywords found in the reference text."
-    : missing.length === 0
-      ? `${coveragePercent}% keyword coverage — all ${keywords.length} key terms appear in the comparison text.`
-      : `${coveragePercent}% keyword coverage — missing ${missing.length} of ${keywords.length}: ${named.join(", ")}${overflow ? ` +${overflow} more` : ""}.`;
+  const summary =
+    keywords.length === 0
+      ? "No distinct keywords found in the reference text."
+      : missing.length === 0
+        ? `${coveragePercent}% keyword coverage — all ${keywords.length} key terms appear in the comparison text.`
+        : `${coveragePercent}% keyword coverage — missing ${missing.length} of ${keywords.length}: ${named.join(", ")}${overflow ? ` +${overflow} more` : ""}.`;
 
   return { coveragePercent, covered, missing, keywords, summary };
 }

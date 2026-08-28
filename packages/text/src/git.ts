@@ -76,7 +76,11 @@ export function integrationBranchName(sessionName: string, prefix = "agent/lead"
  * ```
  */
 export function ticketBranchName(ticketIdentifier: string, ticketTitle: string, prefix = "agent"): string {
-  const identifier = ticketIdentifier.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "ticket";
+  const identifier =
+    ticketIdentifier
+      .trim()
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "ticket";
   const title = branchSlug(ticketTitle);
   return prefix.replace(/^\/+|\/+$/g, "") + "/" + identifier + (title ? "-" + title : "");
 }

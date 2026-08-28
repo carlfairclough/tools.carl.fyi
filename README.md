@@ -4,46 +4,46 @@ Thirty-eight focused browser tools backed by the same implementations prepared f
 
 ## Included tools
 
-| Tool | Package | Export |
-|---|---|---|
-| Ethereum address formatter | `@carl.fyi/web3` | `ethereumAddress` / `truncateEthereumAddress` |
-| Seeded mesh gradient | `@carl.fyi/visual` | `seededMeshGradient` |
-| Deterministic image scatter | `@carl.fyi/visual` | `scatterImageLayout` |
-| Music identifier resolver | `@carl.fyi/music` | `parseMusicIdentifier` |
-| Keyword coverage | `@carl.fyi/text` | `analyzeKeywordCoverage` |
-| JSON extractor | `@carl.fyi/data` | `extractJsonFromText` |
-| HTML-to-text cleaner | `@carl.fyi/text` | `htmlToText` |
-| Markdown-to-text cleaner | `@carl.fyi/text` | `markdownToText` |
-| URL slug generator | `@carl.fyi/text` | `slugify` |
-| Compact-number formatter | `@carl.fyi/format` | `compactNumber` |
-| Currency formatter | `@carl.fyi/format` | `formatCurrency` |
-| Byte-size formatter | `@carl.fyi/format` | `formatBytes` |
-| Duration formatter | `@carl.fyi/format` | `formatDuration` |
-| Relative-time formatter | `@carl.fyi/format` | `formatTimeAgo` |
-| Cancellable function debounce | `@carl.fyi/runtime` | `debounce` |
-| Exponential retry | `@carl.fyi/runtime` | `withBackoff` |
-| Immutable array ordering | `@carl.fyi/data` | `moveItem` / `applySavedOrder` |
-| Safe filenames and paths | `@carl.fyi/text` | `sanitizeFileName` / `safeRelativePath` |
-| Typed Result helpers | `@carl.fyi/runtime` | `ok` / `err` / `fromThrowable` / `fromPromise` |
-| Git branch-name generator | `@carl.fyi/text` | `branchSlug` / `ticketBranchName` |
-| HTTP URL normaliser | `@carl.fyi/web` | `normalizeHttpUrl` / `companyFromUrl` |
-| Pagination parser | `@carl.fyi/web` | `parsePagination` / `pageToOffset` |
-| UUID validator | `@carl.fyi/web` | `isUuid` / `normalizeUuid` |
-| Unix timestamp converter | `@carl.fyi/format` | `unixSecondsToDate` |
-| Base64 inspector | `@carl.fyi/data` | `inspectBase64` / `base64ByteLength` |
-| Safe and Markdown-aware paths | `@carl.fyi/text` | `joinPath` / `isMarkdownNotePath` / `markdownNoteTitle` |
-| Markdown note-link rewriter | `@carl.fyi/text` | `findMarkdownNoteLinks` / `renameMarkdownNoteLinks` |
-| Safe rich-text renderer | `@carl.fyi/text` | `richTextToHtml` |
-| SHA-256 and async cache | `@carl.fyi/runtime` | `sha256Hex` / `createCachedAsyncFunction` |
-| Design-token compiler | `@carl.fyi/visual` | `compileTokens` |
-| Related-content ranking | `@carl.fyi/text` | `rankRelatedContent` |
-| IPFS gateway URL converter | `@carl.fyi/web3` | `ipfsToGatewayUrl` |
-| Email and mention extraction | `@carl.fyi/text` | `isLikelyEmail` / `extractMentions` |
-| CSV encoder | `@carl.fyi/data` | `toCsv` / `csvCell` |
-| Theme resolver | `@carl.fyi/visual` | `resolveTheme` |
-| Secure random code generator | `@carl.fyi/runtime` | `randomCode` / `randomString` |
-| Date-prefix and date-range formatter | `@carl.fyi/format` | `dateFromPrefixedPath` / `formatDateRange` |
-| Typography system generator | `@carl.fyi/react` | `createTypography` / `H1` / `H2` / `P` |
+| Tool                                 | Package             | Export                                                  |
+| ------------------------------------ | ------------------- | ------------------------------------------------------- |
+| Ethereum address formatter           | `@carl.fyi/web3`    | `ethereumAddress` / `truncateEthereumAddress`           |
+| Seeded mesh gradient                 | `@carl.fyi/visual`  | `seededMeshGradient`                                    |
+| Deterministic image scatter          | `@carl.fyi/visual`  | `scatterImageLayout`                                    |
+| Music identifier resolver            | `@carl.fyi/music`   | `parseMusicIdentifier`                                  |
+| Keyword coverage                     | `@carl.fyi/text`    | `analyzeKeywordCoverage`                                |
+| JSON extractor                       | `@carl.fyi/data`    | `extractJsonFromText`                                   |
+| HTML-to-text cleaner                 | `@carl.fyi/text`    | `htmlToText`                                            |
+| Markdown-to-text cleaner             | `@carl.fyi/text`    | `markdownToText`                                        |
+| URL slug generator                   | `@carl.fyi/text`    | `slugify`                                               |
+| Compact-number formatter             | `@carl.fyi/format`  | `compactNumber`                                         |
+| Currency formatter                   | `@carl.fyi/format`  | `formatCurrency`                                        |
+| Byte-size formatter                  | `@carl.fyi/format`  | `formatBytes`                                           |
+| Duration formatter                   | `@carl.fyi/format`  | `formatDuration`                                        |
+| Relative-time formatter              | `@carl.fyi/format`  | `formatTimeAgo`                                         |
+| Cancellable function debounce        | `@carl.fyi/runtime` | `debounce`                                              |
+| Exponential retry                    | `@carl.fyi/runtime` | `withBackoff`                                           |
+| Immutable array ordering             | `@carl.fyi/data`    | `moveItem` / `applySavedOrder`                          |
+| Safe filenames and paths             | `@carl.fyi/text`    | `sanitizeFileName` / `safeRelativePath`                 |
+| Typed Result helpers                 | `@carl.fyi/runtime` | `ok` / `err` / `fromThrowable` / `fromPromise`          |
+| Git branch-name generator            | `@carl.fyi/text`    | `branchSlug` / `ticketBranchName`                       |
+| HTTP URL normaliser                  | `@carl.fyi/web`     | `normalizeHttpUrl` / `companyFromUrl`                   |
+| Pagination parser                    | `@carl.fyi/web`     | `parsePagination` / `pageToOffset`                      |
+| UUID validator                       | `@carl.fyi/web`     | `isUuid` / `normalizeUuid`                              |
+| Unix timestamp converter             | `@carl.fyi/format`  | `unixSecondsToDate`                                     |
+| Base64 inspector                     | `@carl.fyi/data`    | `inspectBase64` / `base64ByteLength`                    |
+| Safe and Markdown-aware paths        | `@carl.fyi/text`    | `joinPath` / `isMarkdownNotePath` / `markdownNoteTitle` |
+| Markdown note-link rewriter          | `@carl.fyi/text`    | `findMarkdownNoteLinks` / `renameMarkdownNoteLinks`     |
+| Safe rich-text renderer              | `@carl.fyi/text`    | `richTextToHtml`                                        |
+| SHA-256 and async cache              | `@carl.fyi/runtime` | `sha256Hex` / `createCachedAsyncFunction`               |
+| Design-token compiler                | `@carl.fyi/visual`  | `compileTokens`                                         |
+| Related-content ranking              | `@carl.fyi/text`    | `rankRelatedContent`                                    |
+| IPFS gateway URL converter           | `@carl.fyi/web3`    | `ipfsToGatewayUrl`                                      |
+| Email and mention extraction         | `@carl.fyi/text`    | `isLikelyEmail` / `extractMentions`                     |
+| CSV encoder                          | `@carl.fyi/data`    | `toCsv` / `csvCell`                                     |
+| Theme resolver                       | `@carl.fyi/visual`  | `resolveTheme`                                          |
+| Secure random code generator         | `@carl.fyi/runtime` | `randomCode` / `randomString`                           |
+| Date-prefix and date-range formatter | `@carl.fyi/format`  | `dateFromPrefixedPath` / `formatDateRange`              |
+| Typography system generator          | `@carl.fyi/react`   | `createTypography` / `H1` / `H2` / `P`                  |
 
 ## Local development
 
@@ -58,7 +58,7 @@ Every interactive catalogue item follows the shared [tool completion rules](docs
 
 The nine public package boundaries and the rules for placing new tools are documented in [package architecture](docs/package-architecture.md).
 
-API reference content is compiled from package source TSDoc by `npm run docs:generate`. The development and site-build commands run this automatically; generated application files are ignored.
+Package metadata and source TSDoc are the documentation source of truth. `npm run docs:generate` compiles them into both the website API reference and a comprehensive README in every package; the development and site-build commands run this automatically. `npm run docs:check` fails when a package README has drifted from its source. Generated application files are ignored.
 
 ## Verification
 

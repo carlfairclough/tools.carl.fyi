@@ -48,7 +48,7 @@ export function inspectBase64(input: string): Base64Info {
   if (unpaddedLength % 4 === 1 || (padding > 0 && value.length % 4 !== 0)) {
     throw new TypeError("Invalid Base64 length");
   }
-  return { data: value, mediaType, urlSafe, byteLength: Math.floor(unpaddedLength * 6 / 8) };
+  return { data: value, mediaType, urlSafe, byteLength: Math.floor((unpaddedLength * 6) / 8) };
 }
 
 /**

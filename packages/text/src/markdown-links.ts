@@ -106,7 +106,10 @@ export interface MarkdownRewriteResult {
  * // => { value: "See [new]", changed: true, replacements: 1 }
  * ```
  */
-export function rewriteMarkdownNoteLinks(content: string, mapTarget: (linkText: string) => string | null): MarkdownRewriteResult {
+export function rewriteMarkdownNoteLinks(
+  content: string,
+  mapTarget: (linkText: string) => string | null,
+): MarkdownRewriteResult {
   let value = "";
   let consumed = 0;
   let replacements = 0;
@@ -141,7 +144,12 @@ export function rewriteMarkdownNoteLinks(content: string, mapTarget: (linkText: 
  * // => { value: "See [notes/new]", changed: true, replacements: 1 }
  * ```
  */
-export function renameMarkdownNoteLinks(content: string, fromPath: string, toPath: string, isFolder = false): MarkdownRewriteResult {
+export function renameMarkdownNoteLinks(
+  content: string,
+  fromPath: string,
+  toPath: string,
+  isFolder = false,
+): MarkdownRewriteResult {
   const from = fromPath.replace(/\.md$/i, "");
   const to = toPath.replace(/\.md$/i, "");
   const prefix = from + "/";

@@ -7,7 +7,8 @@ export interface PositiveIntegerOptions {
 export function parsePositiveInteger(value: unknown, options: PositiveIntegerOptions = {}): number {
   const min = options.min ?? 1;
   const max = options.max ?? Number.MAX_SAFE_INTEGER;
-  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  const parsed =
+    typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
   if (Number.isSafeInteger(parsed) && parsed >= min && parsed <= max) return parsed;
   if (options.fallback !== undefined) return options.fallback;
   throw new RangeError("Expected an integer between " + min + " and " + max);
@@ -41,15 +42,22 @@ export function pageToOffset(page: number, limit: number): number {
  * const pagination = parsePagination("3", "25", { maxLimit: 100 });
  * // { page: 3, limit: 25, offset: 50 }
  */
-export function parsePagination(page: unknown, limit: unknown, options: {
-  /** Fallback when `page` is invalid. @defaultValue `1` */
-  defaultPage?: number;
-  /** Fallback when `limit` is invalid. @defaultValue `20` */
-  defaultLimit?: number;
-  /** Largest accepted limit. @defaultValue `100` */
-  maxLimit?: number;
-} = {}) {
+export function parsePagination(
+  page: unknown,
+  limit: unknown,
+  options: {
+    /** Fallback when `page` is invalid. @defaultValue `1` */
+    defaultPage?: number;
+    /** Fallback when `limit` is invalid. @defaultValue `20` */
+    defaultLimit?: number;
+    /** Largest accepted limit. @defaultValue `100` */
+    maxLimit?: number;
+  } = {},
+) {
   const parsedPage = parsePositiveInteger(page, { fallback: options.defaultPage ?? 1 });
-  const parsedLimit = parsePositiveInteger(limit, { fallback: options.defaultLimit ?? 20, max: options.maxLimit ?? 100 });
+  const parsedLimit = parsePositiveInteger(limit, {
+    fallback: options.defaultLimit ?? 20,
+    max: options.maxLimit ?? 100,
+  });
   return { page: parsedPage, limit: parsedLimit, offset: pageToOffset(parsedPage, parsedLimit) };
 }

@@ -1,13 +1,26 @@
 {
   "name": "@carl.fyi/web3",
   "version": "0.1.0",
+  "description": "Validate Ethereum addresses and turn IPFS content into dependable explorer and gateway links.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./ethereum": { "types": "./dist/ethereum.d.ts", "import": "./dist/ethereum.js" },
-    "./ipfs": { "types": "./dist/ipfs.d.ts", "import": "./dist/ipfs.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ethereum": {
+      "types": "./dist/ethereum.d.ts",
+      "import": "./dist/ethereum.js"
+    },
+    "./ipfs": {
+      "types": "./dist/ipfs.d.ts",
+      "import": "./dist/ipfs.js"
+    }
   }
 }

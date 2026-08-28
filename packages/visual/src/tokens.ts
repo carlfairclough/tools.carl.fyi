@@ -5,14 +5,24 @@ export interface DesignToken {
   description?: string;
 }
 export type TokenTree = { readonly [key: string]: DesignToken | TokenTree };
-export interface FlatToken extends DesignToken { path: string[]; name: string }
+export interface FlatToken extends DesignToken {
+  path: string[];
+  name: string;
+}
 
 function isToken(value: DesignToken | TokenTree): value is DesignToken {
   return typeof value === "object" && value !== null && "value" in value;
 }
 
 function cssName(path: readonly string[], prefix: string): string {
-  return "--" + [prefix, ...path].filter(Boolean).join("-").replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase();
+  return (
+    "--" +
+    [prefix, ...path]
+      .filter(Boolean)
+      .join("-")
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .toLowerCase()
+  );
 }
 
 export function flattenTokens(tree: TokenTree, prefix = "tokens"): FlatToken[] {
@@ -35,17 +45,26 @@ function cssValue(value: TokenPrimitive, prefix: string): string {
 
 export function tokensToCss(tree: TokenTree, options: { prefix?: string; selector?: string } = {}): string {
   const prefix = options.prefix ?? "tokens";
-  const lines = flattenTokens(tree, prefix).map((token) => "  " + token.name + ": " + cssValue(token.value, prefix) + ";");
+  const lines = flattenTokens(tree, prefix).map(
+    (token) => "  " + token.name + ": " + cssValue(token.value, prefix) + ";",
+  );
   return (options.selector ?? ":root") + " {\n" + lines.join("\n") + "\n}";
 }
 
 export function tokensToDtcg(tree: TokenTree): Record<string, unknown> {
-  const convert = (node: TokenTree): Record<string, unknown> => Object.fromEntries(Object.entries(node).map(([key, value]) => [
-    key,
-    isToken(value)
-      ? { $value: value.value, ...(value.type ? { $type: value.type } : {}), ...(value.description ? { $description: value.description } : {}) }
-      : convert(value),
-  ]));
+  const convert = (node: TokenTree): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(node).map(([key, value]) => [
+        key,
+        isToken(value)
+          ? {
+              $value: value.value,
+              ...(value.type ? { $type: value.type } : {}),
+              ...(value.description ? { $description: value.description } : {}),
+            }
+          : convert(value),
+      ]),
+    );
   return convert(tree);
 }
 
@@ -60,11 +79,14 @@ export function tokensToDtcg(tree: TokenTree): Record<string, unknown> {
  *   { prefix: "carl", selector: ":root" },
  * );
  */
-export function compileTokens(tree: TokenTree, options: {
-  /** CSS custom-property namespace. @defaultValue `"tokens"` */
-  prefix?: string;
-  /** Selector containing generated declarations. @defaultValue `":root"` */
-  selector?: string;
-} = {}) {
+export function compileTokens(
+  tree: TokenTree,
+  options: {
+    /** CSS custom-property namespace. @defaultValue `"tokens"` */
+    prefix?: string;
+    /** Selector containing generated declarations. @defaultValue `":root"` */
+    selector?: string;
+  } = {},
+) {
   return { flat: flattenTokens(tree, options.prefix), css: tokensToCss(tree, options), dtcg: tokensToDtcg(tree) };
 }

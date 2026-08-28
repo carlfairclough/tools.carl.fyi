@@ -16,9 +16,9 @@ test("resolves CSS colours and utility colour classes", () => {
 
 test("creates semantic components that can change their rendered element", () => {
   const { Typography, H1 } = createTypography({ h1: { size: 56, weight: 600, color: "rgb(15 23 42)" } });
-  const html = renderToStaticMarkup(createElement(Typography, null,
-    createElement(H1, { as: "h2", className: "tracking-tight" }, "A useful heading"),
-  ));
+  const html = renderToStaticMarkup(
+    createElement(Typography, null, createElement(H1, { as: "h2", className: "tracking-tight" }, "A useful heading")),
+  );
 
   assert.match(html, /^<h2/);
   assert.match(html, /class="tracking-tight"/);
@@ -35,12 +35,14 @@ test("generates an exportable design-system module", () => {
 });
 
 test("renders Visual scatter placements with package-owned structural styles", () => {
-  const html = renderToStaticMarkup(createElement(ImageScatter, {
-    placements: [{ id: "cover", x: 100, y: 50, width: 200, height: 100, scale: 0.5 }],
-    bounds: { width: 800, height: 400 },
-    draggable: true,
-    renderItem: ({ id }) => id,
-  }));
+  const html = renderToStaticMarkup(
+    createElement(ImageScatter, {
+      placements: [{ id: "cover", x: 100, y: 50, width: 200, height: 100, scale: 0.5 }],
+      bounds: { width: 800, height: 400 },
+      draggable: true,
+      renderItem: ({ id }) => id,
+    }),
+  );
 
   assert.match(html, /class="scatter-preview"/);
   assert.match(html, /style="position:relative;overflow:hidden;aspect-ratio:800 \/ 400"/);

@@ -173,7 +173,10 @@ export function ImageScatter({
   const dragRef = useRef<ActiveDrag | null>(null);
   const draftRef = useRef<(SavedScatterPosition & { id: string }) | null>(null);
 
-  const subscribe = useCallback((listener: () => void) => subscribeToPositions(storageKey ?? "", listener), [storageKey]);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToPositions(storageKey ?? "", listener),
+    [storageKey],
+  );
   const getSnapshot = useCallback(() => readPositions(storageKey ?? ""), [storageKey]);
   const storedPositions = useSyncExternalStore(subscribe, getSnapshot, () => emptyPositions);
   const savedPositions = storageKey ? storedPositions : sessionPositions;
@@ -254,8 +257,16 @@ export function ImageScatter({
     const step = event.shiftKey ? 10 : 1;
     const current = resolvedPosition(placement);
     const next = {
-      x: clamp(current.x + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0), 0, Math.max(0, bounds.width - placement.width)),
-      y: clamp(current.y + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0), 0, Math.max(0, bounds.height - placement.height)),
+      x: clamp(
+        current.x + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0),
+        0,
+        Math.max(0, bounds.width - placement.width),
+      ),
+      y: clamp(
+        current.y + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0),
+        0,
+        Math.max(0, bounds.height - placement.height),
+      ),
     };
     savePosition(placement.id, next);
   }

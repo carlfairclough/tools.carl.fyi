@@ -1,20 +1,54 @@
 {
   "name": "@carl.fyi/text",
   "version": "0.1.0",
+  "description": "Make unruly text usable, from safe filenames and slugs to Markdown cleanup, keyword analysis and content ranking.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./contact": { "types": "./dist/contact.d.ts", "import": "./dist/contact.js" },
-    "./files": { "types": "./dist/files.d.ts", "import": "./dist/files.js" },
-    "./git": { "types": "./dist/git.d.ts", "import": "./dist/git.js" },
-    "./keywords": { "types": "./dist/keywords.d.ts", "import": "./dist/keywords.js" },
-    "./markdown-links": { "types": "./dist/markdown-links.d.ts", "import": "./dist/markdown-links.js" },
-    "./markdown-path": { "types": "./dist/markdown-path.d.ts", "import": "./dist/markdown-path.js" },
-    "./rich-text": { "types": "./dist/rich-text.d.ts", "import": "./dist/rich-text.js" },
-    "./relevance": { "types": "./dist/relevance.d.ts", "import": "./dist/relevance.js" },
-    "./text": { "types": "./dist/text.d.ts", "import": "./dist/text.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contact": {
+      "types": "./dist/contact.d.ts",
+      "import": "./dist/contact.js"
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "import": "./dist/files.js"
+    },
+    "./git": {
+      "types": "./dist/git.d.ts",
+      "import": "./dist/git.js"
+    },
+    "./keywords": {
+      "types": "./dist/keywords.d.ts",
+      "import": "./dist/keywords.js"
+    },
+    "./markdown-links": {
+      "types": "./dist/markdown-links.d.ts",
+      "import": "./dist/markdown-links.js"
+    },
+    "./markdown-path": {
+      "types": "./dist/markdown-path.d.ts",
+      "import": "./dist/markdown-path.js"
+    },
+    "./rich-text": {
+      "types": "./dist/rich-text.d.ts",
+      "import": "./dist/rich-text.js"
+    },
+    "./relevance": {
+      "types": "./dist/relevance.d.ts",
+      "import": "./dist/relevance.js"
+    },
+    "./text": {
+      "types": "./dist/text.d.ts",
+      "import": "./dist/text.js"
+    }
   }
 }

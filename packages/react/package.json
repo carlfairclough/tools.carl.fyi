@@ -1,13 +1,23 @@
 {
   "name": "@carl.fyi/react",
   "version": "0.1.0",
+  "description": "Build typed typography systems and interactive image scatters from small, reusable React primitives.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "files": ["dist", "LICENSE"],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./image-scatter": { "types": "./dist/image-scatter.d.ts", "import": "./dist/image-scatter.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./image-scatter": {
+      "types": "./dist/image-scatter.d.ts",
+      "import": "./dist/image-scatter.js"
+    }
   },
   "dependencies": {
     "@carl.fyi/visual": "0.1.0"

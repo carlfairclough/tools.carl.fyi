@@ -17,7 +17,7 @@ async function availablePort() {
     probe.once("error", reject);
     probe.listen(0, "127.0.0.1", () => {
       const address = probe.address();
-      probe.close((error) => error ? reject(error) : resolve(address.port));
+      probe.close((error) => (error ? reject(error) : resolve(address.port)));
     });
   });
 }
@@ -30,8 +30,12 @@ before(async () => {
     env: { ...process.env, NODE_ENV: "production" },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  app.stdout.on("data", (chunk) => { appOutput += chunk; });
-  app.stderr.on("data", (chunk) => { appOutput += chunk; });
+  app.stdout.on("data", (chunk) => {
+    appOutput += chunk;
+  });
+  app.stderr.on("data", (chunk) => {
+    appOutput += chunk;
+  });
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (app.exitCode !== null) throw new Error(`Next.js exited before becoming ready.\n${appOutput}`);
@@ -54,12 +58,21 @@ async function render(pathname = "/") {
   return fetch(new URL(pathname, origin), { headers: { accept: "text/html" } });
 }
 
+function assertUsesSiteSocialImage(html) {
+  assert.match(html, /<meta property="og:image" content="https:\/\/tools\.carl\.fyi\/og-image\.png"\/>/i);
+  assert.match(html, /<meta property="og:image:width" content="1200"\/>/i);
+  assert.match(html, /<meta property="og:image:height" content="630"\/>/i);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image"\/>/i);
+  assert.match(html, /<meta name="twitter:image" content="https:\/\/tools\.carl\.fyi\/og-image\.png"\/>/i);
+}
+
 test("server-renders the tools catalogue", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
   assert.match(html, /<title>Tools — carl\.fyi<\/title>/i);
+  assertUsesSiteSocialImage(html);
   assert.match(html, /Useful things/);
   assert.match(html, /Image scatter/);
   assert.match(html, /class="scatter-header-background"[^>]*aria-hidden="true"/);
@@ -72,8 +85,10 @@ test("server-renders the tools catalogue", async () => {
   assert.match(html, /class="package-row"/);
   assert.equal((html.match(/class="package-row"/g) ?? []).length, 9);
   assert.match(html, /aria-label="Web tools"/);
-  assert.match(html, /<li>Music identifier<\/li>/);
-  assert.match(html, /<li>URL normaliser<\/li>/);
+  assert.match(html, /<li class="package-tool-chip">Music identifier<\/li>/);
+  assert.match(html, /<li class="package-tool-chip">URL normaliser<\/li>/);
+  assert.match(html, /<li class="package-tool-chip">Email and mentions<\/li>/);
+  assert.doesNotMatch(html, /\+\d+ more/);
   assert.match(html, /Keyword coverage/);
   assert.doesNotMatch(html, /Keyword matcher|Album matcher|PNG icon/);
   assert.doesNotMatch(html, /SkeletonPreview|react-loading-skeleton/i);
@@ -96,6 +111,15 @@ test("restores the Safe files tool parameters from the URL", async () => {
   assert.match(html, /Sanitised filename/);
   assert.match(html, />meeting-notes</);
   assert.match(html, /null · unsafe path/);
+});
+
+test("renders duration week and year grouping controls", async () => {
+  const response = await render("/packages/format?tool=duration");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /options\.showWeeks/);
+  assert.match(html, /options\.showYears/);
+  assert.match(html, /1y 2w 3d 04:05:06\.250/);
 });
 
 test("renders every Data item with the shared completion contract in order", async (context) => {
@@ -186,9 +210,10 @@ test("renders every Text item with the shared completion contract in order", asy
       assert.equal(response.status, 200);
       const html = await response.text();
       const completion = html.indexOf(`data-tool-kind="text" data-tool="${tool}"`);
-      const input = [html.indexOf("<input", completion), html.indexOf("<textarea", completion), html.indexOf("<select", completion)]
-        .filter((index) => index >= 0)
-        .sort((left, right) => left - right)[0] ?? -1;
+      const input =
+        [html.indexOf("<input", completion), html.indexOf("<textarea", completion), html.indexOf("<select", completion)]
+          .filter((index) => index >= 0)
+          .sort((left, right) => left - right)[0] ?? -1;
       const result = html.indexOf(resultLabel, input);
       const code = html.indexOf('class="code-block', result);
       const api = html.indexOf('class="api-documentation', code);
@@ -236,9 +261,14 @@ test("renders every remaining package item with the shared completion contract i
         assert.equal(response.status, 200);
         const html = await response.text();
         const completion = html.indexOf(`data-tool-kind="${packageSlug}" data-tool="${tool}"`);
-        const input = [html.indexOf("<input", completion), html.indexOf("<textarea", completion), html.indexOf("<select", completion)]
-          .filter((index) => index >= 0)
-          .sort((left, right) => left - right)[0] ?? -1;
+        const input =
+          [
+            html.indexOf("<input", completion),
+            html.indexOf("<textarea", completion),
+            html.indexOf("<select", completion),
+          ]
+            .filter((index) => index >= 0)
+            .sort((left, right) => left - right)[0] ?? -1;
         const result = html.indexOf(resultLabel, input);
         const code = html.indexOf('class="code-block', result);
         const api = html.indexOf('class="api-documentation', code);
@@ -271,6 +301,10 @@ for (const [slug, title, tool] of [
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, new RegExp(`<title>${title} — tools\\.carl\\.fyi</title>`, "i"));
+    assertUsesSiteSocialImage(html);
+    assert.match(html, /class="package-install-chip"/);
+    assert.match(html, new RegExp(`npm install @carl\\.fyi/${slug}`));
+    assert.match(html, new RegExp(`aria-label="Copy install command for @carl\\.fyi/${slug}"`));
     assert.match(html, new RegExp(tool));
     assert.match(html, /class="tool-accordion"/);
     assert.match(html, /aria-expanded="false"/);
