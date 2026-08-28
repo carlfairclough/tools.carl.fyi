@@ -9,26 +9,32 @@ import { pickBestReleaseMatch } from "../packages/music/src/index";
 import { backoffDelay, debounce, fromThrowable, randomCode, sha256Hex, withBackoff } from "../packages/runtime/src/index";
 import { branchSlug, extractMentions, htmlToText, isLikelyEmail, joinPath, markdownToText, renameMarkdownNoteLinks, richTextToHtml, safeRelativePath, sanitizeFileName, slugify, ticketBranchName } from "../packages/text/src/index";
 import { compileTokens, resolveTheme, type ThemePreference, type TokenTree } from "../packages/tokens/src/index";
-import { companyFromUrl, isUuid, normalizeHttpUrl, parseMusicIdentifier, parsePagination, type MusicIdentifier, type MusicPlatform } from "../packages/web/src/index";
+import { companyFromUrl, isUuid, normalizeHttpUrl, normalizeUuid, parseMusicIdentifier, parsePagination, type MusicIdentifier, type MusicPlatform } from "../packages/web/src/index";
 import { buildBlockExplorerUrl, ethereumAddress, ipfsToGatewayUrl, isEthereumAddress } from "../packages/web3/src/index";
 import { createTerminalIcon, pngDataUrl, scatterImageLayout, seededMeshGradient } from "../packages/visual/src/index";
 import { estimateModelCost, estimateTokens } from "../packages/ai/src/index";
 import { generateTypographySource, H1 as TypeH1, H2 as TypeH2, P as TypeP, Typography as TypographyProvider, type TypographySteps } from "../packages/typography/src/index";
-import { dataToolDocumentation, textToolDocumentation, type DataToolId, type TextToolId } from "./generated/tool-documentation";
+import {
+  aiToolDocumentation, dataToolDocumentation, formatToolDocumentation, keywordsToolDocumentation,
+  musicToolDocumentation, runtimeToolDocumentation, textToolDocumentation, tokensToolDocumentation,
+  typographyToolDocumentation, visualToolDocumentation, web3ToolDocumentation, webToolDocumentation,
+  type DataToolId, type FormatToolId, type TextToolId,
+} from "./generated/tool-documentation";
 import { packages, type PackageName } from "./package-data";
 import { ScatterTool } from "./scatter-tool";
 import type { ToolDocumentation } from "./tool-documentation";
+import { ToolUsageContext, useToolUsage } from "./tool-usage";
 import { TypeScriptCode } from "./typescript-code";
 
 type ToolId = "ethereum" | "mesh" | "scatter" | "music-id" | "album-match" | "keywords" | "json" | "html" | "markdown" | "slug" | "compact" | "currency" | "bytes" | "duration" | "time-ago" | "debounce" | "backoff" | "arrays" | "files" | "result" | "git-branch" | "url" | "pagination" | "uuid" | "timestamp" | "base64" | "markdown-path" | "markdown-links" | "rich-text" | "hash-cache" | "tokens" | "raster" | "ai-cost" | "relevance" | "ipfs" | "contact" | "csv" | "theme" | "random" | "date-range" | "typography";
 
 const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTitle: string; description: string; category: string; packageName: string; importName: string }> = [
-  { id: "ethereum", number: "01", title: "Ethereum address", shortTitle: "Ethereum\naddress", description: "Validate an address and create a compact, display-safe version.", category: "web3", packageName: "@carl.fyi/web3", importName: "ethereumAddress" },
+  { id: "ethereum", number: "01", title: "Ethereum address", shortTitle: "Ethereum\naddress", description: "Validate an address and create a compact, display-safe version.", category: "web3", packageName: "@carl.fyi/web3", importName: "buildBlockExplorerUrl, ethereumAddress" },
   { id: "mesh", number: "02", title: "Mesh gradient", shortTitle: "Mesh\ngradient", description: "Generate repeatable layered colour from any seed.", category: "visual", packageName: "@carl.fyi/visual", importName: "seededMeshGradient" },
   { id: "scatter", number: "03", title: "Image scatter", shortTitle: "Image\nscatter", description: "Compose collision-aware, seeded image layouts.", category: "visual", packageName: "@carl.fyi/visual", importName: "scatterImageLayout" },
   { id: "music-id", number: "04", title: "Music identifier", shortTitle: "Music\nidentifier", description: "Resolve namespaced music identifiers from provider URLs and URIs.", category: "web identifiers", packageName: "@carl.fyi/web", importName: "parseMusicIdentifier" },
-  { id: "album-match", number: "05", title: "Album matcher", shortTitle: "Album\nmatcher", description: "Album titles often differ across regions, remasters and editions. Compare releases deterministically by title, artist and year.", category: "music", packageName: "@carl.fyi/music", importName: "scoreReleaseCandidate" },
-  { id: "keywords", number: "06", title: "Keyword matcher", shortTitle: "Keyword\nmatcher", description: "Extract important terms from reference text and measure their coverage in another text.", category: "text analysis", packageName: "@carl.fyi/keywords", importName: "analyzeKeywordMatch" },
+  { id: "album-match", number: "05", title: "Album matcher", shortTitle: "Album\nmatcher", description: "Album titles often differ across regions, remasters and editions. Compare releases deterministically by title, artist and year.", category: "music", packageName: "@carl.fyi/music", importName: "pickBestReleaseMatch, scoreReleaseCandidate" },
+  { id: "keywords", number: "06", title: "Keyword matcher", shortTitle: "Keyword\nmatcher", description: "Extract important terms from reference text and measure their coverage in another text.", category: "text analysis", packageName: "@carl.fyi/keywords", importName: "analyzeKeywordMatch, extractKeywords" },
   { id: "json", number: "07", title: "JSON extractor", shortTitle: "JSON\nextractor", description: "Pull the first complete object or array from messy text.", category: "data", packageName: "@carl.fyi/data", importName: "extractJsonFromText, parseJsonFromText" },
   { id: "html", number: "08", title: "HTML to text", shortTitle: "HTML\nto text", description: "Remove page chrome and markup while preserving readable structure.", category: "text", packageName: "@carl.fyi/text", importName: "htmlToText" },
   { id: "markdown", number: "09", title: "Markdown to text", shortTitle: "Markdown\nto text", description: "Remove formatting markers while keeping the words.", category: "text", packageName: "@carl.fyi/text", importName: "markdownToText" },
@@ -39,14 +45,14 @@ const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTit
   { id: "duration", number: "14", title: "Duration", shortTitle: "Duration\nformat", description: "Render milliseconds as clock or compact elapsed time.", category: "format", packageName: "@carl.fyi/format", importName: "formatDuration" },
   { id: "time-ago", number: "15", title: "Relative time", shortTitle: "Relative\ntime", description: "Describe a date relative to an injectable clock and locale.", category: "date", packageName: "@carl.fyi/format", importName: "formatTimeAgo" },
   { id: "debounce", number: "16", title: "Debounce", shortTitle: "Function\ndebounce", description: "Delay rapid calls with cancel, flush and pending controls.", category: "async", packageName: "@carl.fyi/runtime", importName: "debounce" },
-  { id: "backoff", number: "17", title: "Retry backoff", shortTitle: "Retry\nbackoff", description: "Calculate and run bounded exponential retry schedules.", category: "async", packageName: "@carl.fyi/runtime", importName: "withBackoff" },
+  { id: "backoff", number: "17", title: "Retry backoff", shortTitle: "Retry\nbackoff", description: "Calculate and run bounded exponential retry schedules.", category: "async", packageName: "@carl.fyi/runtime", importName: "backoffDelay, withBackoff" },
   { id: "arrays", number: "18", title: "Array order", shortTitle: "Array\norder", description: "Move items immutably and reconcile saved identifier order.", category: "array", packageName: "@carl.fyi/data", importName: "applySavedOrder, moveItem" },
   { id: "files", number: "19", title: "Safe files", shortTitle: "Safe file\npaths", description: "Sanitise filenames and reject unsafe relative paths.", category: "files", packageName: "@carl.fyi/text", importName: "sanitizeFileName, safeRelativePath" },
   { id: "result", number: "20", title: "Result", shortTitle: "Typed\nresult", description: "Capture thrown and rejected operations in a serialisable Result.", category: "types", packageName: "@carl.fyi/runtime", importName: "fromThrowable" },
   { id: "git-branch", number: "21", title: "Git branch", shortTitle: "Git branch\nname", description: "Create safe, bounded branch names from tickets and titles.", category: "git", packageName: "@carl.fyi/text", importName: "ticketBranchName" },
-  { id: "url", number: "22", title: "URL normaliser", shortTitle: "URL\nnormaliser", description: "Validate HTTP links, add a missing scheme and infer a host label.", category: "url", packageName: "@carl.fyi/web", importName: "normalizeHttpUrl" },
+  { id: "url", number: "22", title: "URL normaliser", shortTitle: "URL\nnormaliser", description: "Validate HTTP links, add a missing scheme and infer a host label.", category: "url", packageName: "@carl.fyi/web", importName: "companyFromUrl, normalizeHttpUrl" },
   { id: "pagination", number: "23", title: "Pagination", shortTitle: "Query\npagination", description: "Parse bounded page and limit values into a safe offset.", category: "http", packageName: "@carl.fyi/web", importName: "parsePagination" },
-  { id: "uuid", number: "24", title: "UUID", shortTitle: "UUID\nvalidator", description: "Validate UUID structure, version and RFC variant.", category: "identifier", packageName: "@carl.fyi/web", importName: "isUuid" },
+  { id: "uuid", number: "24", title: "UUID", shortTitle: "UUID\nvalidator", description: "Validate UUID structure, version and RFC variant.", category: "identifier", packageName: "@carl.fyi/web", importName: "isUuid, normalizeUuid" },
   { id: "timestamp", number: "25", title: "Unix timestamp", shortTitle: "Unix\ntimestamp", description: "Convert integer Unix seconds into an exact ISO date.", category: "date", packageName: "@carl.fyi/format", importName: "unixSecondsToDate" },
   { id: "base64", number: "26", title: "Base64 size", shortTitle: "Base64\nsize", description: "Inspect plain, URL-safe or data-URL Base64 without decoding it.", category: "encoding", packageName: "@carl.fyi/data", importName: "inspectBase64" },
   { id: "markdown-path", number: "27", title: "Join path", shortTitle: "Join\npath", description: "Join safe paths while preserving an optional protocol prefix.", category: "files", packageName: "@carl.fyi/text", importName: "joinPath" },
@@ -54,16 +60,16 @@ const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTit
   { id: "rich-text", number: "29", title: "Rich text HTML", shortTitle: "Rich text\nto HTML", description: "Render a small rich-text AST as escaped, link-safe HTML.", category: "html", packageName: "@carl.fyi/text", importName: "richTextToHtml" },
   { id: "hash-cache", number: "30", title: "Content hash", shortTitle: "Content\nhash", description: "Create browser-safe SHA-256 keys for content-addressed caching.", category: "cache", packageName: "@carl.fyi/runtime", importName: "sha256Hex" },
   { id: "tokens", number: "31", title: "Design tokens", shortTitle: "Design token\ncompiler", description: "Compile nested tokens and aliases into CSS variables and DTCG JSON.", category: "tokens", packageName: "@carl.fyi/tokens", importName: "compileTokens" },
-  { id: "raster", number: "32", title: "PNG icon", shortTitle: "PNG icon\ngenerator", description: "Generate deterministic RGBA PNG icons without image dependencies.", category: "visual", packageName: "@carl.fyi/visual", importName: "createTerminalIcon" },
-  { id: "ai-cost", number: "33", title: "AI cost", shortTitle: "AI token\ncost", description: "Estimate tokens and invocation cost from configurable model rates.", category: "ai", packageName: "@carl.fyi/ai", importName: "estimateModelCost" },
+  { id: "raster", number: "32", title: "PNG icon", shortTitle: "PNG icon\ngenerator", description: "Generate deterministic RGBA PNG icons without image dependencies.", category: "visual", packageName: "@carl.fyi/visual", importName: "createTerminalIcon, pngDataUrl" },
+  { id: "ai-cost", number: "33", title: "AI cost", shortTitle: "AI token\ncost", description: "Estimate tokens and invocation cost from configurable model rates.", category: "ai", packageName: "@carl.fyi/ai", importName: "estimateModelCost, estimateTokens" },
   { id: "relevance", number: "34", title: "Related content", shortTitle: "Related content\nranking", description: "Rank content using explainable tag and significant-term overlap.", category: "relevance", packageName: "@carl.fyi/keywords", importName: "rankRelatedContent" },
   { id: "ipfs", number: "35", title: "IPFS gateway", shortTitle: "IPFS gateway\nURL", description: "Convert validated IPFS URIs into path or subdomain gateway URLs.", category: "web3", packageName: "@carl.fyi/web3", importName: "ipfsToGatewayUrl" },
   { id: "contact", number: "36", title: "Email and mentions", shortTitle: "Email and\nmentions", description: "Check email-shaped values and extract deduplicated @mentions.", category: "text", packageName: "@carl.fyi/text", importName: "extractMentions" },
   { id: "csv", number: "37", title: "CSV encoder", shortTitle: "CSV\nencoder", description: "Turn JSON records into correctly escaped, column-stable CSV.", category: "data", packageName: "@carl.fyi/data", importName: "toCsv" },
   { id: "theme", number: "38", title: "Theme resolver", shortTitle: "Theme\nresolver", description: "Resolve light, dark and system preferences deterministically.", category: "theme", packageName: "@carl.fyi/tokens", importName: "resolveTheme" },
   { id: "random", number: "39", title: "Random code", shortTitle: "Secure random\ncode", description: "Generate unbiased, readable codes using cryptographic entropy.", category: "random", packageName: "@carl.fyi/runtime", importName: "randomCode" },
-  { id: "date-range", number: "40", title: "Date range", shortTitle: "Date range\nformat", description: "Parse date-prefixed paths and format concise date ranges.", category: "date", packageName: "@carl.fyi/format", importName: "formatDateRange" },
-  { id: "typography", number: "41", title: "Typography system", shortTitle: "Typography\nsystem", description: "Shape a small type scale and export semantic React text components.", category: "design system", packageName: "@carl.fyi/typography", importName: "createTypography" },
+  { id: "date-range", number: "40", title: "Date range", shortTitle: "Date range\nformat", description: "Parse date-prefixed paths and format concise date ranges.", category: "date", packageName: "@carl.fyi/format", importName: "dateFromPrefixedPath, formatDateRange" },
+  { id: "typography", number: "41", title: "Typography system", shortTitle: "Typography\nsystem", description: "Shape a small type scale and export semantic React text components.", category: "design system", packageName: "@carl.fyi/typography", importName: "generateTypographySource" },
 ];
 
 const maxPackageTools = 5;
@@ -163,7 +169,7 @@ function ApiDocumentation({ documentation }: { documentation: ToolDocumentation 
 }
 
 /** Required layout shared by every documented package playground. */
-function ToolCompletion({ code, documentation, kind, id, children }: { code: string; documentation: ToolDocumentation; kind: "data" | "text"; id: string; children: ReactNode }) {
+function ToolCompletion({ code, documentation, kind, id, children }: { code: string; documentation: ToolDocumentation; kind: string; id: string; children: ReactNode }) {
   return (
     <div className="tool-form tool-completion" data-tool-kind={kind} data-tool={id}>
       {children}
@@ -179,6 +185,48 @@ function TextToolCompletion({ id, code, children }: { id: TextToolId; code: stri
 
 function DataToolCompletion({ id, code, children }: { id: DataToolId; code: string; children: ReactNode }) {
   return <ToolCompletion id={id} kind="data" code={code} documentation={dataToolDocumentation[id]}>{children}</ToolCompletion>;
+}
+
+function FormatToolCompletion({ id, code, children }: { id: FormatToolId; code: string; children: ReactNode }) {
+  return <ToolCompletion id={id} kind="format" code={code} documentation={formatToolDocumentation[id]}>{children}</ToolCompletion>;
+}
+
+const remainingToolDocumentation = {
+  ethereum: { kind: "web3", documentation: web3ToolDocumentation.ethereum },
+  mesh: { kind: "visual", documentation: visualToolDocumentation.mesh },
+  scatter: { kind: "visual", documentation: visualToolDocumentation.scatter },
+  "music-id": { kind: "web", documentation: webToolDocumentation["music-id"] },
+  "album-match": { kind: "music", documentation: musicToolDocumentation["album-match"] },
+  keywords: { kind: "keywords", documentation: keywordsToolDocumentation.keywords },
+  debounce: { kind: "runtime", documentation: runtimeToolDocumentation.debounce },
+  backoff: { kind: "runtime", documentation: runtimeToolDocumentation.backoff },
+  result: { kind: "runtime", documentation: runtimeToolDocumentation.result },
+  url: { kind: "web", documentation: webToolDocumentation.url },
+  pagination: { kind: "web", documentation: webToolDocumentation.pagination },
+  uuid: { kind: "web", documentation: webToolDocumentation.uuid },
+  "hash-cache": { kind: "runtime", documentation: runtimeToolDocumentation["hash-cache"] },
+  tokens: { kind: "tokens", documentation: tokensToolDocumentation.tokens },
+  raster: { kind: "visual", documentation: visualToolDocumentation.raster },
+  "ai-cost": { kind: "ai", documentation: aiToolDocumentation["ai-cost"] },
+  relevance: { kind: "keywords", documentation: keywordsToolDocumentation.relevance },
+  ipfs: { kind: "web3", documentation: web3ToolDocumentation.ipfs },
+  theme: { kind: "tokens", documentation: tokensToolDocumentation.theme },
+  random: { kind: "runtime", documentation: runtimeToolDocumentation.random },
+  typography: { kind: "typography", documentation: typographyToolDocumentation.typography },
+} as const;
+
+type RemainingToolId = keyof typeof remainingToolDocumentation;
+
+function sourceExample(kind: string, documentation: ToolDocumentation) {
+  const imports = documentation.functions.map(({ name }) => name).join(", ");
+  const examples = documentation.functions.map(({ example }) => example).join("\n\n");
+  return `import { ${imports} } from "@carl.fyi/${kind}";\n\n${examples}`;
+}
+
+function RemainingToolCompletion({ id, children }: { id: RemainingToolId; children: ReactNode }) {
+  const entry = remainingToolDocumentation[id];
+  const [code, setCode] = useState(() => sourceExample(entry.kind, entry.documentation));
+  return <ToolUsageContext.Provider value={setCode}><ToolCompletion id={id} kind={entry.kind} code={code} documentation={entry.documentation}>{children}</ToolCompletion></ToolUsageContext.Provider>;
 }
 
 function PackageStrip({ tool }: { tool: (typeof tools)[number] }) {
@@ -197,6 +245,8 @@ function EthereumTool() {
   const [leadingCharsInput, setLeadingCharsInput] = useState("6");
   const [trailingCharsInput, setTrailingCharsInput] = useState("4");
   const [addressBreak, setAddressBreak] = useState("…");
+  const [explorerUrl, setExplorerUrl] = useState("https://etherscan.io");
+  const [resource, setResource] = useState<"address" | "tx" | "token" | "block">("address");
   const value = address.trim();
   const valid = isEthereumAddress(value);
   const parseOptionalCount = (input: string) => input === "" ? undefined : Number(input);
@@ -209,20 +259,25 @@ function EthereumTool() {
     ...(addressBreak === "" ? {} : { break: addressBreak }),
   };
   const short = valid && validOptions ? ethereumAddress(value, options) : "";
-  const explorer = valid ? buildBlockExplorerUrl("https://etherscan.io", "address", value) : "";
-  const optionLines = Object.entries(options).map(([key, option]) => `  ${key}: ${JSON.stringify(option)},`);
-  const optionsSource = optionLines.length ? `, {\n${optionLines.join("\n")}\n}` : "";
-  const usage = `import { ethereumAddress } from "@carl.fyi/web3";\n\nethereumAddress(${JSON.stringify(value)}${optionsSource});\n// => ${valid && validOptions ? JSON.stringify(short) : valid ? "throws RangeError" : "throws TypeError"}`;
+  const explorerResult = fromThrowable(() => valid ? buildBlockExplorerUrl(explorerUrl, resource, value) : "", (error) => error instanceof Error ? error.message : String(error));
+  const explorer = explorerResult.ok ? explorerResult.value : "";
+  const source = `import { buildBlockExplorerUrl, ethereumAddress } from "@carl.fyi/web3";\n\nconst display = ethereumAddress(${JSON.stringify(value)}, ${JSON.stringify(options)}); // options optional\n// ${valid && validOptions ? `=> ${JSON.stringify(short)}` : valid ? "throws RangeError" : "throws TypeError"}\n\nconst explorer = buildBlockExplorerUrl(${JSON.stringify(explorerUrl)}, ${JSON.stringify(resource)}, ${JSON.stringify(value)});\n// ${explorerResult.ok ? `=> ${JSON.stringify(explorer)}` : `throws ${JSON.stringify(explorerResult.error)}`}`;
+  useToolUsage(source);
   const status = !valid ? "Invalid address" : !validOptions ? "Invalid options" : "Valid address";
-  return <div className="tool-form"><label className="field"><span>Wallet address</span><textarea value={address} onChange={(event) => setAddress(event.target.value)} spellCheck={false} rows={3} /></label><div className="split ethereum-options"><label className="field"><span>Leading chars · optional</span><input type="number" min="0" step="1" value={leadingCharsInput} onChange={(event) => setLeadingCharsInput(event.target.value)} /></label><label className="field"><span>Trailing chars · optional</span><input type="number" min="0" step="1" value={trailingCharsInput} onChange={(event) => setTrailingCharsInput(event.target.value)} /></label><label className="field"><span>Break · optional</span><input value={addressBreak} onChange={(event) => setAddressBreak(event.target.value)} spellCheck={false} /></label></div><div className="result-row"><div><span className="result-label">Truncated</span><output>{short || "—"}</output></div><span className={valid && validOptions ? "status valid" : "status invalid"}>{status}</span></div><div className="action-row"><a className={valid ? "text-link" : "text-link disabled"} href={explorer || undefined} target="_blank" rel="noreferrer">View on Etherscan ↗</a><CopyButton value={short} /></div><CodeBlock code={usage} ariaLabel="TypeScript Ethereum address usage" /></div>;
+  return <div className="tool-form"><label className="field"><span>address / identifier</span><textarea value={address} onChange={(event) => setAddress(event.target.value)} spellCheck={false} rows={3} /></label><div className="text-option-grid"><label className="field"><span>options.leadingChars</span><input type="number" min="0" step="1" value={leadingCharsInput} onChange={(event) => setLeadingCharsInput(event.target.value)} /></label><label className="field"><span>options.trailingChars</span><input type="number" min="0" step="1" value={trailingCharsInput} onChange={(event) => setTrailingCharsInput(event.target.value)} /></label><label className="field"><span>options.break</span><input value={addressBreak} onChange={(event) => setAddressBreak(event.target.value)} spellCheck={false} /></label><label className="field"><span>explorerUrl</span><input value={explorerUrl} onChange={(event) => setExplorerUrl(event.target.value)} /></label><label className="field"><span>resource</span><select value={resource} onChange={(event) => setResource(event.target.value as typeof resource)}><option value="address">Address</option><option value="tx">Transaction</option><option value="token">Token</option><option value="block">Block</option></select></label></div><div className="result-row"><div><span className="result-label">Truncated</span><output>{short || "—"}</output></div><span className={valid && validOptions ? "status valid" : "status invalid"}>{status}</span></div><div className="action-row"><a className={valid && explorerResult.ok ? "text-link" : "text-link disabled"} href={explorer || undefined} target="_blank" rel="noreferrer">Open explorer ↗</a><CopyButton value={short} /></div>{!explorerResult.ok && <p className="error-result">{explorerResult.error}</p>}</div>;
 }
 
 function MeshTool() {
   const [seed, setSeed] = useState("carl.fyi");
   const [stops, setStops] = useState(7);
-  const mesh = useMemo(() => seededMeshGradient(seed, { stops }), [seed, stops]);
+  const [saturation, setSaturation] = useState(88);
+  const [lightness, setLightness] = useState(72);
+  const [spread, setSpread] = useState(55);
+  const options = { stops, saturation, lightness, spread };
+  const mesh = seededMeshGradient(seed, options);
   const css = `background-color: ${mesh.backgroundColor};\nbackground-image: ${mesh.backgroundImage};`;
-  return <div className="tool-form"><div className="split"><label className="field"><span>Seed</span><input value={seed} onChange={(event) => setSeed(event.target.value)} /></label><label className="field"><span>Stops · {stops}</span><input type="range" min="2" max="12" value={stops} onChange={(event) => setStops(Number(event.target.value))} /></label></div><div className="mesh-preview" style={{ backgroundColor: mesh.backgroundColor, backgroundImage: mesh.backgroundImage }}><span>{seed || "empty seed"}</span></div><div className="code-result"><code>{css}</code><CopyButton value={css} label="Copy CSS" /></div></div>;
+  useToolUsage(`import { seededMeshGradient } from "@carl.fyi/visual";\n\nconst mesh = seededMeshGradient(${JSON.stringify(seed)}, ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(mesh.backgroundColor)}`);
+  return <div className="tool-form"><label className="field"><span>seed</span><input value={seed} onChange={(event) => setSeed(event.target.value)} /></label><div className="text-option-grid"><label className="field"><span>options.stops · {stops}</span><input type="range" min="2" max="16" value={stops} onChange={(event) => setStops(Number(event.target.value))} /></label><label className="field"><span>options.saturation · {saturation}%</span><input type="range" min="0" max="100" value={saturation} onChange={(event) => setSaturation(Number(event.target.value))} /></label><label className="field"><span>options.lightness · {lightness}%</span><input type="range" min="10" max="95" value={lightness} onChange={(event) => setLightness(Number(event.target.value))} /></label><label className="field"><span>options.spread · {spread}%</span><input type="range" min="20" max="90" value={spread} onChange={(event) => setSpread(Number(event.target.value))} /></label></div><div className="mesh-preview" style={{ backgroundColor: mesh.backgroundColor, backgroundImage: mesh.backgroundImage }}><span>{seed || "empty seed"}</span></div><div className="code-result"><code>{css}</code><CopyButton value={css} label="Copy CSS" /></div></div>;
 }
 
 function musicCodePreviewText(input: string, result: MusicIdentifier | null) {
@@ -251,6 +306,7 @@ function MusicIdentifierTool() {
   const [entityType, setEntityType] = useState<ExampleMusicType>("release");
   const [input, setInput] = useState(exampleMusicLinks.spotify.release ?? "");
   const parsed = parseMusicIdentifier(input);
+  useToolUsage(`import { parseMusicIdentifier } from "@carl.fyi/web";\n\nconst identifier = parseMusicIdentifier(${JSON.stringify(input.trim())});\n// => ${JSON.stringify(parsed)}`);
   function switchPlatform(nextPlatform: MusicPlatform) {
     const nextType = exampleMusicLinks[nextPlatform][entityType] ? entityType : "release";
     setPlatform(nextPlatform);
@@ -277,17 +333,28 @@ function MusicIdentifierTool() {
 
 function AlbumMatchTool() {
   const [target, setTarget] = useState({ title: "Blue Train", artist: "John Coltrane", year: "1957" });
-  const [candidate, setCandidate] = useState({ title: "Blue Train (Remastered)", artist: "John Coltrane", year: "1958" });
-  const result = pickBestReleaseMatch({ title: target.title, artist: target.artist, year: Number(target.year) || null }, [{ id: "candidate", title: candidate.title, artist: candidate.artist, year: Number(candidate.year) || null }]);
+  const [candidate, setCandidate] = useState({ id: "candidate", title: "Blue Train (Remastered)", artist: "John Coltrane", year: "1958" });
+  const [verifiedAt, setVerifiedAt] = useState(0.75);
+  const [minimum, setMinimum] = useState(0.4);
+  const targetValue = { title: target.title, artist: target.artist, year: Number(target.year) || null };
+  const candidateValue = { id: candidate.id, title: candidate.title, artist: candidate.artist, year: Number(candidate.year) || null };
+  const options = { verifiedAt, minimum };
+  const result = pickBestReleaseMatch(targetValue, [candidateValue], options);
+  useToolUsage(`import { pickBestReleaseMatch, scoreReleaseCandidate } from "@carl.fyi/music";\n\nconst target = ${JSON.stringify(targetValue)};\nconst candidate = ${JSON.stringify(candidateValue)};\nconst score = scoreReleaseCandidate(target, candidate);\nconst match = pickBestReleaseMatch(target, [candidate], ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(result.status)}`);
   const set = (side: "target" | "candidate", key: string, value: string) => side === "target" ? setTarget((current) => ({ ...current, [key]: value })) : setCandidate((current) => ({ ...current, [key]: value }));
-  return <div className="tool-form"><div className="match-columns">{(["target", "candidate"] as const).map((side) => { const data = side === "target" ? target : candidate; return <fieldset key={side}><legend>{side === "target" ? "Your album" : "Candidate"}</legend><label className="field"><span>Title</span><input value={data.title} onChange={(event) => set(side, "title", event.target.value)} /></label><label className="field"><span>Artist</span><input value={data.artist} onChange={(event) => set(side, "artist", event.target.value)} /></label><label className="field"><span>Year</span><input inputMode="numeric" value={data.year} onChange={(event) => set(side, "year", event.target.value)} /></label></fieldset>; })}</div><div className="score-row"><div className="score"><strong>{Math.round(result.score.confidence * 100)}</strong><span>% match</span></div><div className="score-breakdown"><span>Title <b>{Math.round(result.score.title * 100)}%</b></span><span>Artist <b>{Math.round(result.score.artist * 100)}%</b></span><span>Year <b>{Math.round(result.score.year * 100)}%</b></span></div><span className={`status ${result.status === "verified" ? "valid" : "invalid"}`}>{result.status}</span></div></div>;
+  return <div className="tool-form"><div className="match-columns">{(["target", "candidate"] as const).map((side) => { const data = side === "target" ? target : candidate; return <fieldset key={side}><legend>{side === "target" ? "target" : "candidate"}</legend>{side === "candidate" && <label className="field"><span>id</span><input value={candidate.id} onChange={(event) => set("candidate", "id", event.target.value)} /></label>}<label className="field"><span>title</span><input value={data.title} onChange={(event) => set(side, "title", event.target.value)} /></label><label className="field"><span>artist</span><input value={data.artist} onChange={(event) => set(side, "artist", event.target.value)} /></label><label className="field"><span>year</span><input inputMode="numeric" value={data.year} onChange={(event) => set(side, "year", event.target.value)} /></label></fieldset>; })}</div><div className="split"><label className="field"><span>options.verifiedAt · {verifiedAt}</span><input type="range" min="0" max="1" step="0.05" value={verifiedAt} onChange={(event) => setVerifiedAt(Number(event.target.value))} /></label><label className="field"><span>options.minimum · {minimum}</span><input type="range" min="0" max="1" step="0.05" value={minimum} onChange={(event) => setMinimum(Number(event.target.value))} /></label></div><div className="score-row"><div className="score"><strong>{Math.round(result.score.confidence * 100)}</strong><span>% match</span></div><div className="score-breakdown"><span>Title <b>{Math.round(result.score.title * 100)}%</b></span><span>Artist <b>{Math.round(result.score.artist * 100)}%</b></span><span>Year <b>{Math.round(result.score.year * 100)}%</b></span></div><span className={`status ${result.status === "verified" ? "valid" : "invalid"}`}>{result.status}</span></div></div>;
 }
 
 function KeywordTool() {
   const [referenceText, setReferenceText] = useState("A component library should include accessible navigation, reusable form controls, design tokens and responsive layout primitives. Accessible components and design tokens are essential.");
   const [comparisonText, setComparisonText] = useState("This library provides accessible navigation, reusable form controls and responsive components.");
-  const result = analyzeKeywordMatch(referenceText, comparisonText);
-  return <div className="tool-form"><div className="match-columns"><label className="field"><span>Reference text</span><textarea value={referenceText} onChange={(event) => setReferenceText(event.target.value)} rows={8} /></label><label className="field"><span>Comparison text</span><textarea value={comparisonText} onChange={(event) => setComparisonText(event.target.value)} rows={8} /></label></div><div className="score-row"><div className="score"><strong>{result.score}</strong><span>% match</span></div><div className="keyword-list"><span>Missing</span>{result.missing.slice(0, 6).map((keyword) => <b key={keyword.key}>{keyword.display}</b>)}{result.missing.length === 0 && <b>Nothing</b>}</div></div></div>;
+  const [maxKeywords, setMaxKeywords] = useState(25);
+  const [phraseWeight, setPhraseWeight] = useState(2);
+  const [extraStopwords, setExtraStopwords] = useState("");
+  const options = { maxKeywords, phraseWeight, extraStopwords: extraStopwords.split(",").map((word) => word.trim()).filter(Boolean) };
+  const result = analyzeKeywordMatch(referenceText, comparisonText, options);
+  useToolUsage(`import { analyzeKeywordMatch, extractKeywords } from "@carl.fyi/keywords";\n\nconst reference = ${JSON.stringify(referenceText)};\nconst comparison = ${JSON.stringify(comparisonText)};\nconst options = ${JSON.stringify(options)};\nconst keywords = extractKeywords(reference, options); // options optional\nconst analysis = analyzeKeywordMatch(reference, comparison, options); // options optional\n// => ${result.score}%`);
+  return <div className="tool-form"><div className="match-columns"><label className="field"><span>referenceText</span><textarea value={referenceText} onChange={(event) => setReferenceText(event.target.value)} rows={8} /></label><label className="field"><span>comparisonText</span><textarea value={comparisonText} onChange={(event) => setComparisonText(event.target.value)} rows={8} /></label></div><div className="text-option-grid"><label className="field"><span>options.maxKeywords</span><input type="number" min="1" value={maxKeywords} onChange={(event) => setMaxKeywords(Number(event.target.value))} /></label><label className="field"><span>options.phraseWeight</span><input type="number" min="1" step="0.5" value={phraseWeight} onChange={(event) => setPhraseWeight(Number(event.target.value))} /></label><label className="field"><span>options.extraStopwords · comma separated</span><input value={extraStopwords} onChange={(event) => setExtraStopwords(event.target.value)} /></label></div><div className="score-row"><div className="score"><strong>{result.score}</strong><span>% match</span></div><div className="keyword-list"><span>Missing</span>{result.missing.slice(0, 6).map((keyword) => <b key={keyword.key}>{keyword.display}</b>)}{result.missing.length === 0 && <b>Nothing</b>}</div></div></div>;
 }
 
 function JsonTool() {
@@ -338,43 +405,79 @@ function SlugTool() {
   </TextToolCompletion>;
 }
 
+function numberFromInput(value: string) {
+  return value.trim() === "" ? Number.NaN : Number(value);
+}
+
+function optionalNumberFromInput(value: string) {
+  return value.trim() === "" ? undefined : Number(value);
+}
+
 function CompactNumberTool() {
   const [value, setValue] = useState("1250000");
-  const [digits, setDigits] = useState(1);
-  const number = Number(value);
-  const result = Number.isFinite(number) ? compactNumber(number, { maximumFractionDigits: digits }) : "—";
-  return <div className="tool-form"><div className="split"><label className="field"><span>Number</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><label className="field"><span>Fraction digits · {digits}</span><input type="range" min="0" max="4" value={digits} onChange={(event) => setDigits(Number(event.target.value))} /></label></div><div className="data-result"><span>Compact value</span><output>{result}</output><CopyButton value={result === "—" ? "" : result} /></div></div>;
+  const [locale, setLocale] = useState("en-US");
+  const [digitsInput, setDigitsInput] = useState("1");
+  const digits = optionalNumberFromInput(digitsInput);
+  const options = { ...(locale ? { locale } : {}), ...(digits === undefined ? {} : { maximumFractionDigits: digits }) };
+  const result = fromThrowable(() => compactNumber(numberFromInput(value), options), (error) => error instanceof Error ? error.message : String(error));
+  const optionLines = [locale ? `  locale: ${JSON.stringify(locale)}, // optional` : "", digits === undefined ? "" : `  maximumFractionDigits: Number(${JSON.stringify(digitsInput)}), // optional`].filter(Boolean).join("\n");
+  const source = `import { compactNumber } from "@carl.fyi/format";\n\nconst value = Number(${JSON.stringify(value)});\nconst options = {\n${optionLines}\n} as const;\nconst compact = compactNumber(\n  value,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="compact" code={source}><label className="field"><span>value · finite number</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><fieldset className="text-option-group"><legend><code>CompactNumberOptions</code></legend><div className="split"><label className="field"><span>options.locale · empty uses runtime</span><input value={locale} onChange={(event) => setLocale(event.target.value)} /></label><label className="field"><span>options.maximumFractionDigits · empty uses dynamic default</span><input type="number" min="0" max="20" step="1" value={digitsInput} onChange={(event) => setDigitsInput(event.target.value)} /></label></div></fieldset><div className="data-result"><span>{result.ok ? "Compact value" : "Invalid number or options"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
 }
 
 function CurrencyTool() {
   const [value, setValue] = useState("0.00425");
   const [currency, setCurrency] = useState("USD");
-  const number = Number(value);
-  const result = Number.isFinite(number) ? formatCurrency(number, { currency }) : "—";
-  return <div className="tool-form"><div className="split"><label className="field"><span>Amount</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><label className="field"><span>Currency</span><select value={currency} onChange={(event) => setCurrency(event.target.value)}><option>USD</option><option>GBP</option><option>EUR</option><option>JPY</option></select></label></div><div className="data-result"><span>Formatted amount</span><output>{result}</output><CopyButton value={result === "—" ? "" : result} /></div></div>;
+  const [locale, setLocale] = useState("en-US");
+  const [maximumDigitsInput, setMaximumDigitsInput] = useState("6");
+  const [minimumDigitsInput, setMinimumDigitsInput] = useState("0");
+  const maximumFractionDigits = optionalNumberFromInput(maximumDigitsInput);
+  const minimumFractionDigits = optionalNumberFromInput(minimumDigitsInput);
+  const options = { ...(currency ? { currency } : {}), ...(locale ? { locale } : {}), ...(maximumFractionDigits === undefined ? {} : { maximumFractionDigits }), ...(minimumFractionDigits === undefined ? {} : { minimumFractionDigits }) };
+  const result = fromThrowable(() => formatCurrency(numberFromInput(value), options), (error) => error instanceof Error ? error.message : String(error));
+  const optionLines = [currency ? `  currency: ${JSON.stringify(currency)}, // optional` : "", locale ? `  locale: ${JSON.stringify(locale)}, // optional` : "", maximumFractionDigits === undefined ? "" : `  maximumFractionDigits: Number(${JSON.stringify(maximumDigitsInput)}), // optional`, minimumFractionDigits === undefined ? "" : `  minimumFractionDigits: Number(${JSON.stringify(minimumDigitsInput)}), // optional`].filter(Boolean).join("\n");
+  const source = `import { formatCurrency } from "@carl.fyi/format";\n\nconst value = Number(${JSON.stringify(value)});\nconst options = {\n${optionLines}\n} as const;\nconst formatted = formatCurrency(\n  value,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="currency" code={source}><label className="field"><span>value · monetary amount</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><fieldset className="text-option-group"><legend><code>CurrencyOptions</code></legend><div className="text-option-grid"><label className="field"><span>options.currency</span><input value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} /></label><label className="field"><span>options.locale</span><input value={locale} onChange={(event) => setLocale(event.target.value)} /></label><label className="field"><span>options.maximumFractionDigits · empty uses dynamic default</span><input type="number" min="0" max="20" value={maximumDigitsInput} onChange={(event) => setMaximumDigitsInput(event.target.value)} /></label><label className="field"><span>options.minimumFractionDigits</span><input type="number" min="0" max="20" value={minimumDigitsInput} onChange={(event) => setMinimumDigitsInput(event.target.value)} /></label></div></fieldset><div className="data-result"><span>{result.ok ? "Formatted amount" : "Invalid amount or options"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
 }
 
 function BytesTool() {
   const [value, setValue] = useState("18372910");
   const [base, setBase] = useState<1000 | 1024>(1024);
-  const number = Number(value);
-  const result = Number.isFinite(number) && number >= 0 ? formatBytes(number, { base }) : "—";
-  return <div className="tool-form"><div className="split"><label className="field"><span>Bytes</span><input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} /></label><label className="field"><span>Unit system</span><select value={base} onChange={(event) => setBase(Number(event.target.value) as 1000 | 1024)}><option value="1024">Binary · KiB</option><option value="1000">Decimal · kB</option></select></label></div><div className="data-result"><span>File size</span><output>{result}</output><CopyButton value={result === "—" ? "" : result} /></div></div>;
+  const [digitsInput, setDigitsInput] = useState("1");
+  const [locale, setLocale] = useState("en-US");
+  const maximumFractionDigits = optionalNumberFromInput(digitsInput);
+  const options = { base, ...(maximumFractionDigits === undefined ? {} : { maximumFractionDigits }), ...(locale ? { locale } : {}) };
+  const result = fromThrowable(() => formatBytes(numberFromInput(value), options), (error) => error instanceof Error ? error.message : String(error));
+  const optionLines = [`  base: ${base}, // optional`, maximumFractionDigits === undefined ? "" : `  maximumFractionDigits: Number(${JSON.stringify(digitsInput)}), // optional`, locale ? `  locale: ${JSON.stringify(locale)}, // optional` : ""].filter(Boolean).join("\n");
+  const source = `import { formatBytes } from "@carl.fyi/format";\n\nconst bytes = Number(${JSON.stringify(value)});\nconst options = {\n${optionLines}\n} as const;\nconst formatted = formatBytes(\n  bytes,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="bytes" code={source}><label className="field"><span>bytes · non-negative count</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><fieldset className="text-option-group"><legend><code>ByteFormatOptions</code></legend><div className="text-option-grid"><label className="field"><span>options.base</span><select value={base} onChange={(event) => setBase(Number(event.target.value) as 1000 | 1024)}><option value="1024">1024 · binary KiB</option><option value="1000">1000 · decimal kB</option></select></label><label className="field"><span>options.maximumFractionDigits · empty uses dynamic default</span><input type="number" min="0" max="20" value={digitsInput} onChange={(event) => setDigitsInput(event.target.value)} /></label><label className="field"><span>options.locale · empty uses runtime</span><input value={locale} onChange={(event) => setLocale(event.target.value)} /></label></div></fieldset><div className="data-result"><span>{result.ok ? "File size" : "Invalid byte count or options"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
 }
 
 function DurationTool() {
   const [value, setValue] = useState("3726500");
   const [style, setStyle] = useState<"clock" | "short">("clock");
-  const number = Number(value);
-  const result = Number.isFinite(number) && number >= 0 ? formatDuration(number, { style, includeMilliseconds: style === "clock" }) : "—";
-  return <div className="tool-form"><div className="split"><label className="field"><span>Milliseconds</span><input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} /></label><label className="field"><span>Style</span><select value={style} onChange={(event) => setStyle(event.target.value as typeof style)}><option value="clock">Clock</option><option value="short">Short</option></select></label></div><div className="data-result"><span>Duration</span><output>{result}</output><CopyButton value={result === "—" ? "" : result} /></div></div>;
+  const [includeMilliseconds, setIncludeMilliseconds] = useState(true);
+  const options = { style, includeMilliseconds };
+  const result = fromThrowable(() => formatDuration(numberFromInput(value), options), (error) => error instanceof Error ? error.message : String(error));
+  const source = `import { formatDuration } from "@carl.fyi/format";\n\nconst milliseconds = Number(${JSON.stringify(value)});\nconst options = {\n  style: ${JSON.stringify(style)}, // optional\n  includeMilliseconds: ${includeMilliseconds}, // optional\n} as const;\nconst formatted = formatDuration(\n  milliseconds,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="duration" code={source}><label className="field"><span>milliseconds · elapsed duration</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} /></label><fieldset className="text-option-group"><legend><code>DurationOptions</code></legend><div className="split"><label className="field"><span>options.style</span><select value={style} onChange={(event) => setStyle(event.target.value as typeof style)}><option value="clock">Clock</option><option value="short">Short</option></select></label><label className="check-field text-option-check"><input type="checkbox" checked={includeMilliseconds} onChange={(event) => setIncludeMilliseconds(event.target.checked)} /><span>options.includeMilliseconds · {style === "short" ? "ignored in short style" : "clock fraction"}</span></label></div></fieldset><div className="data-result"><span>{result.ok ? "Duration" : "Invalid duration"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
+}
+
+function utcDateFromControl(value: string) {
+  return new Date(value ? `${value}:00.000Z` : Number.NaN);
 }
 
 function TimeAgoTool() {
-  const [now] = useState(() => Date.now());
-  const [minutes, setMinutes] = useState(-90);
-  const result = formatTimeAgo(now + minutes * 60_000, { now, locale: "en", numeric: "auto" });
-  return <div className="tool-form"><label className="field"><span>Minutes from now · {minutes > 0 ? "+" : ""}{minutes}</span><input type="range" min="-10080" max="10080" step="30" value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} /></label><div className="data-result"><span>Relative time</span><output>{result}</output><CopyButton value={result} /></div></div>;
+  const [valueInput, setValueInput] = useState("2026-08-25T12:00");
+  const [nowInput, setNowInput] = useState("2026-08-26T12:00");
+  const [locale, setLocale] = useState("en");
+  const [numeric, setNumeric] = useState<Intl.RelativeTimeFormatNumeric>("auto");
+  const value = utcDateFromControl(valueInput);
+  const now = utcDateFromControl(nowInput);
+  const options = { now, ...(locale ? { locale } : {}), numeric };
+  const result = fromThrowable(() => formatTimeAgo(value, options), (error) => error instanceof Error ? error.message : String(error));
+  const source = `import { formatTimeAgo } from "@carl.fyi/format";\n\nconst value = new Date(${JSON.stringify(valueInput ? `${valueInput}:00.000Z` : "invalid")});\nconst options = {\n  now: new Date(${JSON.stringify(nowInput ? `${nowInput}:00.000Z` : "invalid")}), // optional\n${locale ? `  locale: ${JSON.stringify(locale)}, // optional\n` : ""}  numeric: ${JSON.stringify(numeric)}, // optional\n} as const;\nconst relative = formatTimeAgo(\n  value,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="time-ago" code={source}><div className="split"><label className="field"><span>value · UTC date and time</span><input type="datetime-local" value={valueInput} onChange={(event) => setValueInput(event.target.value)} /></label><label className="field"><span>options.now · UTC reference clock</span><input type="datetime-local" value={nowInput} onChange={(event) => setNowInput(event.target.value)} /></label></div><fieldset className="text-option-group"><legend><code>TimeAgoOptions</code></legend><div className="split"><label className="field"><span>options.locale · empty uses runtime</span><input value={locale} onChange={(event) => setLocale(event.target.value)} /></label><label className="field"><span>options.numeric</span><select value={numeric} onChange={(event) => setNumeric(event.target.value as typeof numeric)}><option value="auto">Auto · yesterday</option><option value="always">Always · 1 day ago</option></select></label></div></fieldset><div className="data-result"><span>{result.ok ? "Relative time · deterministic UTC preview" : "Invalid date or options"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
 }
 
 function DebounceTool() {
@@ -383,17 +486,22 @@ function DebounceTool() {
   const [waitMs, setWaitMs] = useState(600);
   const delayed = useMemo(() => debounce((value: string) => setOutput(value), waitMs), [waitMs]);
   useEffect(() => () => delayed.cancel(), [delayed]);
+  useToolUsage(`import { debounce } from "@carl.fyi/runtime";\n\nconst update = debounce((value: string) => console.log(value), ${waitMs});\nupdate(${JSON.stringify(input)});\n// Call update.cancel() during cleanup, or update.flush() to run now.`);
   function change(value: string) { setInput(value); delayed(value); }
-  const snippet = `import { debounce } from "@carl.fyi/runtime";\n\nconst update = debounce((value: string) => {\n  setOutput(value);\n}, ${waitMs});\n\nupdate(input);`;
-  return <div className="tool-form"><div className="split"><label className="field"><span>Input</span><textarea value={input} onChange={(event) => change(event.target.value)} rows={4} /></label><label className="field"><span>Delay · {waitMs}ms</span><input type="range" min="100" max="2000" step="100" value={waitMs} onChange={(event) => setWaitMs(Number(event.target.value))} /></label></div><div className="data-result"><span>Debounced value {delayed.pending() ? "· waiting" : ""}</span><output>{output || "—"}</output><button type="button" onClick={() => delayed.flush()} disabled={!delayed.pending()}>Flush now</button></div><figure className="debounce-code"><figcaption><span>Usage</span><CopyButton value={snippet} label="Copy code" /></figcaption><pre><code>{snippet}</code></pre></figure></div>;
+  return <div className="tool-form"><div className="split"><label className="field"><span>Input</span><textarea value={input} onChange={(event) => change(event.target.value)} rows={4} /></label><label className="field"><span>Delay · {waitMs}ms</span><input type="range" min="100" max="2000" step="100" value={waitMs} onChange={(event) => setWaitMs(Number(event.target.value))} /></label></div><div className="data-result"><span>Debounced value {delayed.pending() ? "· waiting" : ""}</span><output>{output || "—"}</output><button type="button" onClick={() => delayed.flush()} disabled={!delayed.pending()}>Flush now</button></div></div>;
 }
 
 function BackoffTool() {
   const [base, setBase] = useState(250);
   const [retries, setRetries] = useState(5);
+  const [factor, setFactor] = useState(2);
+  const [maxDelayMs, setMaxDelayMs] = useState(30000);
+  const [jitter, setJitter] = useState(0);
   const [demo, setDemo] = useState<{ phase: "idle" | "running" | "complete" | "cancelled"; activeRetry: number | null; completedRetries: number }>({ phase: "idle", activeRetry: null, completedRetries: 0 });
   const demoController = useRef<AbortController | null>(null);
-  const delays = Array.from({ length: retries }, (_, attempt) => backoffDelay(attempt, { baseDelayMs: base, jitter: 0 }));
+  const timing = { baseDelayMs: base, factor, maxDelayMs, jitter, random: () => 0.5 };
+  const delays = Array.from({ length: retries }, (_, attempt) => backoffDelay(attempt, timing));
+  useToolUsage(`import { backoffDelay, withBackoff } from "@carl.fyi/runtime";\n\nconst timing = { baseDelayMs: ${base}, factor: ${factor}, maxDelayMs: ${maxDelayMs}, jitter: ${jitter}, random: () => 0.5 };\nconst delays = Array.from({ length: ${retries} }, (_, attempt) => backoffDelay(attempt, timing)); // options optional\n\nconst controller = new AbortController();\nconst value = await withBackoff(async (attempt) => {\n  if (attempt < ${retries}) throw new Error("Simulated failure");\n  return "complete";\n}, { ...timing, retries: ${retries}, signal: controller.signal, shouldRetry: () => true, onRetry: console.info }); // options optional`);
 
   useEffect(() => () => {
     demoController.current?.abort();
@@ -429,7 +537,10 @@ function BackoffTool() {
       }, {
         retries,
         baseDelayMs: base,
-        jitter: 0,
+        factor,
+        maxDelayMs,
+        jitter,
+        random: () => 0.5,
         signal: controller.signal,
         sleep,
         onRetry: (_error, attempt) => setDemo({ phase: "running", activeRetry: attempt, completedRetries: attempt - 1 }),
@@ -448,7 +559,7 @@ function BackoffTool() {
     : demo.phase === "cancelled" ? "Cancelled"
     : "Ready";
 
-  return <div className="tool-form"><div className="split"><label className="field"><span>Base delay · {base}ms</span><input type="range" min="50" max="2000" step="50" value={base} disabled={demo.phase === "running"} onChange={(event) => setBase(Number(event.target.value))} /></label><label className="field"><span>Retries · {retries}</span><input type="range" min="1" max="8" value={retries} disabled={demo.phase === "running"} onChange={(event) => setRetries(Number(event.target.value))} /></label></div><ol className="retry-schedule">{delays.map((delay, index) => <li key={index} className={demo.activeRetry === index + 1 ? "active" : demo.completedRetries > index ? "complete" : ""}><span>Retry {index + 1}</span><b>{formatDuration(delay, { includeMilliseconds: true })}</b></li>)}</ol><div className="action-row"><span className={`status ${demo.phase === "complete" ? "valid" : demo.phase === "running" ? "pending" : ""}`} aria-live="polite">{demoStatus}</span><button type="button" onClick={runDemo}>{demo.phase === "running" ? "Cancel" : "Run demo"}</button></div><p className="fine-print">Deterministic preview without jitter. Runtime retries support jitter, cancellation and retry predicates.</p></div>;
+  return <div className="tool-form"><div className="text-option-grid"><label className="field"><span>options.baseDelayMs · {base}ms</span><input type="range" min="50" max="2000" step="50" value={base} disabled={demo.phase === "running"} onChange={(event) => setBase(Number(event.target.value))} /></label><label className="field"><span>options.retries · {retries}</span><input type="range" min="1" max="8" value={retries} disabled={demo.phase === "running"} onChange={(event) => setRetries(Number(event.target.value))} /></label><label className="field"><span>options.factor</span><input type="number" min="1" step="0.5" value={factor} disabled={demo.phase === "running"} onChange={(event) => setFactor(Number(event.target.value))} /></label><label className="field"><span>options.maxDelayMs</span><input type="number" min="1" step="100" value={maxDelayMs} disabled={demo.phase === "running"} onChange={(event) => setMaxDelayMs(Number(event.target.value))} /></label><label className="field"><span>options.jitter · {jitter}</span><input type="range" min="0" max="1" step="0.1" value={jitter} disabled={demo.phase === "running"} onChange={(event) => setJitter(Number(event.target.value))} /></label></div><ol className="retry-schedule">{delays.map((delay, index) => <li key={index} className={demo.activeRetry === index + 1 ? "active" : demo.completedRetries > index ? "complete" : ""}><span>Retry {index + 1}</span><b>{formatDuration(delay, { includeMilliseconds: true })}</b></li>)}</ol><div className="action-row"><span className={`status ${demo.phase === "complete" ? "valid" : demo.phase === "running" ? "pending" : ""}`} aria-live="polite">{demoStatus}</span><button type="button" onClick={runDemo}>{demo.phase === "running" ? "Abort demo" : "Run demo"}</button></div><p className="fine-print">Deterministic random source; injected sleep, retry predicate, callback, and abort signal are exercised by the demo.</p></div>;
 }
 
 function ArraysTool() {
@@ -552,6 +663,7 @@ function ResultTool() {
   const [input, setInput] = useState('{"name":"carl.fyi","ok":true}');
   const result = fromThrowable(() => JSON.parse(input) as unknown, (error) => error instanceof Error ? error.message : String(error));
   const serialised = JSON.stringify(result, null, 2);
+  useToolUsage(`import { fromThrowable } from "@carl.fyi/runtime";\n\nconst result = fromThrowable(\n  () => JSON.parse(${JSON.stringify(input)}),\n  (error) => error instanceof Error ? error.message : String(error), // optional\n);\n// => ${JSON.stringify(result)}`);
   return <div className="tool-form"><div className="match-columns"><label className="field"><span>Operation input · JSON.parse</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={9} /></label><div className="field"><span>Serialisable Result</span><pre className={`text-result ${result.ok ? "" : "error-result"}`}>{serialised}</pre></div></div><div className="action-row"><span className={`status ${result.ok ? "valid" : "invalid"}`}>{result.ok ? "ok" : "error"}</span><CopyButton value={serialised} /></div></div>;
 }
 
@@ -577,30 +689,47 @@ function GitBranchTool() {
 
 function UrlTool() {
   const [input, setInput] = useState("jobs.acme-studio.co.uk/openings#product-designer");
+  const [defaultProtocol, setDefaultProtocol] = useState<"http:" | "https:">("https:");
   const [stripHash, setStripHash] = useState(true);
-  const result = fromThrowable(() => normalizeHttpUrl(input, { stripHash }), (error) => error instanceof Error ? error.message : String(error));
-  return <div className="tool-form"><label className="field"><span>URL</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} /></label><label className="check-field"><input type="checkbox" checked={stripHash} onChange={(event) => setStripHash(event.target.checked)} /><span>Remove fragment</span></label><div className="data-result"><span>{result.ok ? "Host label · " + companyFromUrl(result.value) : "Invalid URL"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></div>;
+  const options = { defaultProtocol, stripHash };
+  const result = fromThrowable(() => normalizeHttpUrl(input, options), (error) => error instanceof Error ? error.message : String(error));
+  const company = result.ok ? companyFromUrl(result.value) : null;
+  useToolUsage(`import { companyFromUrl, normalizeHttpUrl } from "@carl.fyi/web";\n\nconst url = normalizeHttpUrl(${JSON.stringify(input)}, ${JSON.stringify(options)}); // options optional\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws ${JSON.stringify(result.error)}`}\nconst company = companyFromUrl(url);\n// => ${JSON.stringify(company)}`);
+  return <div className="tool-form"><label className="field"><span>URL</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} /></label><div className="split"><label className="field"><span>options.defaultProtocol</span><select value={defaultProtocol} onChange={(event) => setDefaultProtocol(event.target.value as typeof defaultProtocol)}><option value="https:">HTTPS</option><option value="http:">HTTP</option></select></label><label className="check-field"><input type="checkbox" checked={stripHash} onChange={(event) => setStripHash(event.target.checked)} /><span>options.stripHash</span></label></div><div className="data-result"><span>{result.ok ? "Host label · " + company : "Invalid URL"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></div>;
 }
 
 function PaginationTool() {
   const [page, setPage] = useState("3");
   const [limit, setLimit] = useState("25");
-  const result = parsePagination(page, limit);
-  const serialised = JSON.stringify(result, null, 2);
-  return <div className="tool-form"><div className="split"><label className="field"><span>Page</span><input inputMode="numeric" value={page} onChange={(event) => setPage(event.target.value)} /></label><label className="field"><span>Items per page</span><input inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} /></label></div><div className="data-result"><span>Parsed query</span><output>page {result.page} · limit {result.limit} · offset {result.offset}</output><CopyButton value={serialised} /></div></div>;
+  const [defaultPage, setDefaultPage] = useState(1);
+  const [defaultLimit, setDefaultLimit] = useState(20);
+  const [maxLimit, setMaxLimit] = useState(100);
+  const options = { defaultPage, defaultLimit, maxLimit };
+  const parsed = fromThrowable(() => parsePagination(page, limit, options), (error) => error instanceof Error ? error.message : String(error));
+  const serialised = parsed.ok ? JSON.stringify(parsed.value, null, 2) : "";
+  useToolUsage(`import { parsePagination } from "@carl.fyi/web";\n\nconst pagination = parsePagination(${JSON.stringify(page)}, ${JSON.stringify(limit)}, ${JSON.stringify(options)}); // options optional\n// ${parsed.ok ? `=> ${JSON.stringify(parsed.value)}` : `throws ${JSON.stringify(parsed.error)}`}`);
+  return <div className="tool-form"><div className="split"><label className="field"><span>page</span><input inputMode="numeric" value={page} onChange={(event) => setPage(event.target.value)} /></label><label className="field"><span>limit</span><input inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} /></label></div><fieldset className="text-option-group"><legend><code>Pagination options</code></legend><div className="text-option-grid"><label className="field"><span>options.defaultPage</span><input type="number" min="1" value={defaultPage} onChange={(event) => setDefaultPage(Number(event.target.value))} /></label><label className="field"><span>options.defaultLimit</span><input type="number" min="1" value={defaultLimit} onChange={(event) => setDefaultLimit(Number(event.target.value))} /></label><label className="field"><span>options.maxLimit</span><input type="number" min="1" value={maxLimit} onChange={(event) => setMaxLimit(Number(event.target.value))} /></label></div></fieldset><div className="data-result"><span>{parsed.ok ? "Parsed query" : "Invalid pagination options"}</span><output>{parsed.ok ? `page ${parsed.value.page} · limit ${parsed.value.limit} · offset ${parsed.value.offset}` : parsed.error}</output><CopyButton value={serialised} /></div></div>;
 }
 
 function UuidTool() {
   const [value, setValue] = useState("550e8400-e29b-41d4-a716-446655440000");
   const [version, setVersion] = useState("4");
-  const valid = isUuid(value.trim(), { version: Number(version) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, requireRfcVariant: true });
-  return <div className="tool-form"><div className="split wide-left"><label className="field"><span>UUID</span><input value={value} onChange={(event) => setValue(event.target.value)} spellCheck={false} /></label><label className="field"><span>Version</span><select value={version} onChange={(event) => setVersion(event.target.value)}>{[1,2,3,4,5,6,7,8].map((item) => <option key={item}>{item}</option>)}</select></label></div><div className="result-row"><output>{value.toLowerCase()}</output><span className={"status " + (valid ? "valid" : "invalid")}>{valid ? "Valid RFC UUID" : "Invalid UUID"}</span></div></div>;
+  const [requireRfcVariant, setRequireRfcVariant] = useState(true);
+  const options = { ...(version ? { version: Number(version) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 } : {}), requireRfcVariant };
+  const valid = isUuid(value.trim(), options);
+  const normalized = valid ? normalizeUuid(value.trim(), options) : "";
+  useToolUsage(`import { isUuid, normalizeUuid } from "@carl.fyi/web";\n\nconst value = ${JSON.stringify(value.trim())};\nconst options = ${JSON.stringify(options)};\nconst valid = isUuid(value, options); // options optional\nconst normalized = valid ? normalizeUuid(value, options) : null; // options optional\n// => ${JSON.stringify(normalized || null)}`);
+  return <div className="tool-form"><div className="split wide-left"><label className="field"><span>value</span><input value={value} onChange={(event) => setValue(event.target.value)} spellCheck={false} /></label><label className="field"><span>options.version</span><select value={version} onChange={(event) => setVersion(event.target.value)}><option value="">Any</option>{[1,2,3,4,5,6,7,8].map((item) => <option key={item}>{item}</option>)}</select></label><label className="check-field"><input type="checkbox" checked={requireRfcVariant} onChange={(event) => setRequireRfcVariant(event.target.checked)} /><span>options.requireRfcVariant</span></label></div><div className="result-row"><output>{normalized || value.toLowerCase()}</output><span className={"status " + (valid ? "valid" : "invalid")}>{valid ? "Valid UUID" : "Invalid UUID"}</span></div></div>;
 }
 
 function TimestampTool() {
   const [value, setValue] = useState("1787745600");
-  const result = fromThrowable(() => unixSecondsToDate(BigInt(value.trim())).toISOString(), (error) => error instanceof Error ? error.message : String(error));
-  return <div className="tool-form"><label className="field"><span>Unix seconds</span><input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} /></label><div className="data-result"><span>ISO date</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></div>;
+  const result = fromThrowable(() => {
+    if (!value.trim()) throw new TypeError("seconds must not be empty");
+    return unixSecondsToDate(BigInt(value.trim())).toISOString();
+  }, (error) => error instanceof Error ? error.message : String(error));
+  const source = `import { unixSecondsToDate } from "@carl.fyi/format";\n\nconst input = ${JSON.stringify(value.trim())};\nif (!input) throw new TypeError("seconds must not be empty");\nconst seconds = BigInt(input);\nconst date = unixSecondsToDate(seconds);\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws: ${result.error}`}`;
+  return <FormatToolCompletion id="timestamp" code={source}><label className="field"><span>seconds · integer Unix timestamp</span><input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} spellCheck={false} /></label><div className="data-result"><span>{result.ok ? "ISO date · UTC" : "Invalid Unix timestamp"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></FormatToolCompletion>;
 }
 
 function Base64Tool() {
@@ -666,6 +795,7 @@ function HashTool() {
     sha256Hex(input).then((value) => { if (current) setHash(value); });
     return () => { current = false; };
   }, [input]);
+  useToolUsage(`import { sha256Hex } from "@carl.fyi/runtime";\n\nconst key = await sha256Hex(${JSON.stringify(input)});\n// => ${JSON.stringify(hash || "calculating")}`);
   return <div className="tool-form"><label className="field"><span>Content</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={5} /></label><div className="data-result hash-result"><span>SHA-256 cache key</span><output>{hash || "Calculating…"}</output><CopyButton value={hash} /></div></div>;
 }
 
@@ -679,12 +809,14 @@ const initialTypographySteps: Record<EditableTypographyStep, { size: number; wei
 
 function TypographyTool() {
   const [steps, setSteps] = useState(initialTypographySteps);
+  const [packageName, setPackageName] = useState("@carl.fyi/typography");
   const updateStep = <Key extends keyof (typeof initialTypographySteps)[EditableTypographyStep]>(step: EditableTypographyStep, key: Key, value: (typeof initialTypographySteps)[EditableTypographyStep][Key]) => {
     setSteps((current) => ({ ...current, [step]: { ...current[step], [key]: value } }));
   };
-  const source = generateTypographySource(steps satisfies TypographySteps);
+  const source = generateTypographySource(steps satisfies TypographySteps, packageName);
+  useToolUsage(`import { generateTypographySource } from "@carl.fyi/typography";\n\nconst steps = ${JSON.stringify(steps, null, 2)} as const;\nconst source = generateTypographySource(steps, ${JSON.stringify(packageName)}); // packageName optional\n// => a complete typography module`);
 
-  return <div className="tool-form typography-tool"><div className="typography-controls">{(Object.keys(steps) as EditableTypographyStep[]).map((name) => <fieldset key={name}><legend>{name.toUpperCase()}</legend><label className="field"><span>Size · {steps[name].size}px</span><input type="range" min={name === "p" ? 12 : 18} max={name === "p" ? 28 : 96} value={steps[name].size} onChange={(event) => updateStep(name, "size", Number(event.target.value))} /></label><label className="field"><span>Weight</span><select value={steps[name].weight} onChange={(event) => updateStep(name, "weight", Number(event.target.value))}><option value="300">300 · Light</option><option value="400">400 · Regular</option><option value="500">500 · Medium</option><option value="600">600 · Semibold</option><option value="700">700 · Bold</option><option value="800">800 · Extra bold</option></select></label><label className="field"><span>Colour or utility class</span><input value={steps[name].color} onChange={(event) => updateStep(name, "color", event.target.value)} spellCheck={false} /></label><label className="check-field"><input type="checkbox" checked={steps[name].italic} onChange={(event) => updateStep(name, "italic", event.target.checked)} /><span>Italic</span></label></fieldset>)}</div><div className="typography-preview"><span>Live component preview</span><TypographyProvider steps={steps}><TypeH1>Useful things for making things.</TypeH1><TypeH2 as="h3">A scale with semantic defaults.</TypeH2><TypeP>Each component gets its visual step from the provider, while the <code>as</code> prop controls the HTML element it renders.</TypeP></TypographyProvider></div><figure className="debounce-code typography-code"><figcaption><span>typography.tsx</span><CopyButton value={source} label="Copy module" /></figcaption><pre><code>{source}</code></pre></figure></div>;
+  return <div className="tool-form typography-tool"><label className="field"><span>packageName · generated import</span><input value={packageName} onChange={(event) => setPackageName(event.target.value)} /></label><div className="typography-controls">{(Object.keys(steps) as EditableTypographyStep[]).map((name) => <fieldset key={name}><legend>{name.toUpperCase()}</legend><label className="field"><span>Size · {steps[name].size}px</span><input type="range" min={name === "p" ? 12 : 18} max={name === "p" ? 28 : 96} value={steps[name].size} onChange={(event) => updateStep(name, "size", Number(event.target.value))} /></label><label className="field"><span>Weight</span><select value={steps[name].weight} onChange={(event) => updateStep(name, "weight", Number(event.target.value))}><option value="300">300 · Light</option><option value="400">400 · Regular</option><option value="500">500 · Medium</option><option value="600">600 · Semibold</option><option value="700">700 · Bold</option><option value="800">800 · Extra bold</option></select></label><label className="field"><span>Colour or utility class</span><input value={steps[name].color} onChange={(event) => updateStep(name, "color", event.target.value)} spellCheck={false} /></label><label className="check-field"><input type="checkbox" checked={steps[name].italic} onChange={(event) => updateStep(name, "italic", event.target.checked)} /><span>Italic</span></label></fieldset>)}</div><div className="typography-preview"><span>Live component preview</span><TypographyProvider steps={steps}><TypeH1>Useful things for making things.</TypeH1><TypeH2 as="h3">A scale with semantic defaults.</TypeH2><TypeP>Each component gets its visual step from the provider, while the <code>as</code> prop controls the HTML element it renders.</TypeP></TypographyProvider></div><div className="field"><span>Generated module</span><pre className="text-result">{source}</pre></div></div>;
 }
 
 function TokensTool() {
@@ -693,38 +825,59 @@ function TokensTool() {
     semantic: { action: { value: "{color.blue.500}", type: "color" } },
     spacing: { medium: { value: "16px", type: "dimension" } },
   }, null, 2));
-  const result = fromThrowable(() => compileTokens(JSON.parse(input) as TokenTree, { prefix: "carl" }), (error) => error instanceof Error ? error.message : String(error));
-  return <div className="tool-form"><div className="match-columns"><label className="field"><span>Token JSON</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={13} spellCheck={false} /></label><div className="field"><span>CSS variables</span><pre className={result.ok ? "text-result" : "text-result error-result"}>{result.ok ? result.value.css : result.error}</pre></div></div><div className="action-row"><span className="fine-print">{result.ok ? result.value.flat.length + " compiled tokens" : "Invalid token input"}</span><CopyButton value={result.ok ? result.value.css : ""} label="Copy CSS" /></div></div>;
+  const [prefix, setPrefix] = useState("carl");
+  const [selector, setSelector] = useState(":root");
+  const options = { prefix, selector };
+  const result = fromThrowable(() => compileTokens(JSON.parse(input) as TokenTree, options), (error) => error instanceof Error ? error.message : String(error));
+  useToolUsage(`import { compileTokens, type TokenTree } from "@carl.fyi/tokens";\n\nconst tree = JSON.parse(${JSON.stringify(input)}) as TokenTree;\nconst output = compileTokens(tree, ${JSON.stringify(options)}); // options optional\n// ${result.ok ? `=> ${result.value.flat.length} compiled tokens` : `throws ${JSON.stringify(result.error)}`}`);
+  return <div className="tool-form"><div className="match-columns"><label className="field"><span>tree · token JSON</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={13} spellCheck={false} /></label><div className="field"><span>CSS variables</span><pre className={result.ok ? "text-result" : "text-result error-result"}>{result.ok ? result.value.css : result.error}</pre></div></div><div className="split"><label className="field"><span>options.prefix</span><input value={prefix} onChange={(event) => setPrefix(event.target.value)} /></label><label className="field"><span>options.selector</span><input value={selector} onChange={(event) => setSelector(event.target.value)} /></label></div><div className="action-row"><span className="fine-print">{result.ok ? result.value.flat.length + " compiled tokens" : "Invalid token input"}</span><CopyButton value={result.ok ? result.value.css : ""} label="Copy CSS" /></div></div>;
 }
 
 function RasterTool() {
   const [accent, setAccent] = useState("#d9ff43");
+  const [background, setBackground] = useState("#15151f");
+  const [tile, setTile] = useState("#1c1c2a");
   const [size, setSize] = useState(128);
-  const icon = useMemo(() => createTerminalIcon({ size, accent }), [size, accent]);
+  const options = useMemo(() => ({ size, background, tile, accent }), [accent, background, size, tile]);
+  const icon = useMemo(() => createTerminalIcon(options), [options]);
   const dataUrl = useMemo(() => pngDataUrl(icon.png), [icon]);
-  return <div className="tool-form"><div className="split"><label className="field"><span>Accent</span><input type="color" value={accent} onChange={(event) => setAccent(event.target.value)} /></label><label className="field"><span>Size · {size}px</span><input type="range" min="32" max="256" step="32" value={size} onChange={(event) => setSize(Number(event.target.value))} /></label></div><div className="icon-preview"><img src={dataUrl} width={size} height={size} alt="Generated terminal icon" /></div><div className="action-row"><span className="fine-print">{formatBytes(icon.png.length)} · dependency-free PNG</span><a className="text-link" href={dataUrl} download="carl-terminal-icon.png">Download PNG ↓</a></div></div>;
+  useToolUsage(`import { createTerminalIcon, pngDataUrl } from "@carl.fyi/visual";\n\nconst icon = createTerminalIcon(${JSON.stringify(options)}); // options optional\nconst dataUrl = pngDataUrl(icon.png);\n// => ${icon.width} × ${icon.height}px, ${icon.png.length} bytes`);
+  return <div className="tool-form"><div className="text-option-grid"><label className="field"><span>options.accent</span><input type="color" value={accent} onChange={(event) => setAccent(event.target.value)} /></label><label className="field"><span>options.background</span><input type="color" value={background} onChange={(event) => setBackground(event.target.value)} /></label><label className="field"><span>options.tile</span><input type="color" value={tile} onChange={(event) => setTile(event.target.value)} /></label><label className="field"><span>options.size · {size}px</span><input type="range" min="32" max="256" step="32" value={size} onChange={(event) => setSize(Number(event.target.value))} /></label></div><div className="icon-preview"><img src={dataUrl} width={size} height={size} alt="Generated terminal icon" /></div><div className="action-row"><span className="fine-print">{formatBytes(icon.png.length)} · dependency-free PNG</span><a className="text-link" href={dataUrl} download="carl-terminal-icon.png">Download PNG ↓</a></div></div>;
 }
 
 function AiCostTool() {
   const [prompt, setPrompt] = useState("Summarise this product brief and return a concise JSON response.");
   const [output, setOutput] = useState(800);
-  const [inputRate, setInputRate] = useState(3);
-  const [outputRate, setOutputRate] = useState(15);
-  const inputTokens = estimateTokens(prompt);
-  const cost = estimateModelCost({ inputCostPerMillion: inputRate, outputCostPerMillion: outputRate }, inputTokens, output) ?? 0;
-  return <div className="tool-form"><label className="field"><span>Prompt</span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={5} /></label><div className="split"><label className="field"><span>Expected output tokens · {output}</span><input type="range" min="100" max="8000" step="100" value={output} onChange={(event) => setOutput(Number(event.target.value))} /></label><div className="split compact-split"><label className="field"><span>Input USD/M</span><input type="number" min="0" step=".1" value={inputRate} onChange={(event) => setInputRate(Number(event.target.value))} /></label><label className="field"><span>Output USD/M</span><input type="number" min="0" step=".1" value={outputRate} onChange={(event) => setOutputRate(Number(event.target.value))} /></label></div></div><div className="score-row"><div className="score"><strong>{inputTokens}</strong><span>input tokens</span></div><div className="score"><strong>USD {cost.toFixed(5)}</strong><span>estimated cost</span></div></div></div>;
+  const [charactersPerToken, setCharactersPerToken] = useState(4);
+  const [inputRate, setInputRate] = useState("3");
+  const [outputRate, setOutputRate] = useState("15");
+  const [location, setLocation] = useState<"hosted" | "local">("hosted");
+  const inputTokens = estimateTokens(prompt, charactersPerToken);
+  const price = { inputCostPerMillion: inputRate === "" ? null : Number(inputRate), outputCostPerMillion: outputRate === "" ? null : Number(outputRate), location };
+  const estimate = fromThrowable(() => estimateModelCost(price, inputTokens, output), (error) => error instanceof Error ? error.message : String(error));
+  useToolUsage(`import { estimateModelCost, estimateTokens } from "@carl.fyi/ai";\n\nconst inputTokens = estimateTokens(${JSON.stringify(prompt)}, ${charactersPerToken}); // charactersPerToken optional\nconst cost = estimateModelCost(${JSON.stringify(price)}, inputTokens, ${output});\n// ${estimate.ok ? `=> ${JSON.stringify(estimate.value)}` : `throws ${JSON.stringify(estimate.error)}`}`);
+  return <div className="tool-form"><label className="field"><span>text</span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={5} /></label><div className="text-option-grid"><label className="field"><span>charactersPerToken · {charactersPerToken}</span><input type="range" min="1" max="10" value={charactersPerToken} onChange={(event) => setCharactersPerToken(Number(event.target.value))} /></label><label className="field"><span>outputTokens · {output}</span><input type="range" min="100" max="8000" step="100" value={output} onChange={(event) => setOutput(Number(event.target.value))} /></label><label className="field"><span>price.inputCostPerMillion · blank is unknown</span><input type="number" min="0" step=".1" value={inputRate} onChange={(event) => setInputRate(event.target.value)} /></label><label className="field"><span>price.outputCostPerMillion · blank is unknown</span><input type="number" min="0" step=".1" value={outputRate} onChange={(event) => setOutputRate(event.target.value)} /></label><label className="field"><span>price.location</span><select value={location} onChange={(event) => setLocation(event.target.value as typeof location)}><option value="hosted">Hosted</option><option value="local">Local</option></select></label></div><div className="score-row"><div className="score"><strong>{inputTokens}</strong><span>input tokens</span></div><div className="score"><strong>{estimate.ok ? estimate.value === null ? "Unknown" : `USD ${estimate.value.toFixed(5)}` : "Invalid"}</strong><span>{estimate.ok ? "estimated cost" : estimate.error}</span></div></div></div>;
 }
 
 function RelevanceTool() {
   const [title, setTitle] = useState("Design system tooling");
+  const [description, setDescription] = useState("Reusable colour and spacing foundations");
   const [tags, setTags] = useState("design, tokens");
+  const [kind, setKind] = useState("writing");
+  const [limit, setLimit] = useState(3);
+  const [tagWeight, setTagWeight] = useState(6);
+  const [termWeight, setTermWeight] = useState(2);
+  const [differentKindBoost, setDifferentKindBoost] = useState(1);
   const candidates = [
     { id: "tokens", title: "Building design tokens", description: "A practical system for shared colour and spacing", tags: ["design", "tokens"], kind: "work" },
     { id: "portfolio", title: "Portfolio interaction design", description: "Motion and visual design decisions", tags: ["design", "motion"], kind: "writing" },
     { id: "music", title: "Matching music catalogues", description: "Identifiers and fuzzy release matching", tags: ["music", "data"], kind: "work" },
   ];
-  const ranked = rankRelatedContent({ id: "current", title, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean), kind: "writing" }, candidates);
-  return <div className="tool-form"><div className="split"><label className="field"><span>Current title</span><input value={title} onChange={(event) => setTitle(event.target.value)} /></label><label className="field"><span>Tags · comma separated</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label></div><ol className="rank-list">{ranked.map((item, index) => <li key={item.item.id}><span>{index + 1}</span><div><b>{item.item.title}</b><small>{item.matchedTags.join(", ") || item.matchedTerms.join(", ") || "diversity match"}</small></div><output>{item.score}</output></li>)}</ol></div>;
+  const current = { id: "current", title, description, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean), kind };
+  const options = { limit, tagWeight, termWeight, differentKindBoost };
+  const ranked = rankRelatedContent(current, candidates, options);
+  useToolUsage(`import { rankRelatedContent } from "@carl.fyi/keywords";\n\nconst current = ${JSON.stringify(current)};\nconst candidates = ${JSON.stringify(candidates, null, 2)};\nconst ranked = rankRelatedContent(current, candidates, ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(ranked.map(({ item, score }) => ({ id: item.id, score })))}`);
+  return <div className="tool-form"><div className="text-option-grid"><label className="field"><span>current.title</span><input value={title} onChange={(event) => setTitle(event.target.value)} /></label><label className="field"><span>current.description</span><input value={description} onChange={(event) => setDescription(event.target.value)} /></label><label className="field"><span>current.tags · comma separated</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label><label className="field"><span>current.kind</span><input value={kind} onChange={(event) => setKind(event.target.value)} /></label><label className="field"><span>options.limit</span><input type="number" min="0" value={limit} onChange={(event) => setLimit(Number(event.target.value))} /></label><label className="field"><span>options.tagWeight</span><input type="number" value={tagWeight} onChange={(event) => setTagWeight(Number(event.target.value))} /></label><label className="field"><span>options.termWeight</span><input type="number" value={termWeight} onChange={(event) => setTermWeight(Number(event.target.value))} /></label><label className="field"><span>options.differentKindBoost</span><input type="number" value={differentKindBoost} onChange={(event) => setDifferentKindBoost(Number(event.target.value))} /></label></div><ol className="rank-list">{ranked.map((item, index) => <li key={item.item.id}><span>{index + 1}</span><div><b>{item.item.title}</b><small>{item.matchedTags.join(", ") || item.matchedTerms.join(", ") || "diversity match"}</small></div><output>{item.score}</output></li>)}</ol></div>;
 }
 
 function IpfsTool() {
@@ -732,6 +885,7 @@ function IpfsTool() {
   const [gateway, setGateway] = useState("https://ipfs.io");
   const [mode, setMode] = useState<"path" | "subdomain">("path");
   const result = fromThrowable(() => ipfsToGatewayUrl(value, { gateway, mode }), (error) => error instanceof Error ? error.message : String(error));
+  useToolUsage(`import { ipfsToGatewayUrl } from "@carl.fyi/web3";\n\nconst url = ipfsToGatewayUrl(${JSON.stringify(value)}, { gateway: ${JSON.stringify(gateway)}, mode: ${JSON.stringify(mode)} }); // options optional\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws ${JSON.stringify(result.error)}`}`);
   return <div className="tool-form"><label className="field"><span>IPFS URI or CID</span><textarea value={value} onChange={(event) => setValue(event.target.value)} rows={3} spellCheck={false} /></label><div className="split"><label className="field"><span>Gateway</span><input value={gateway} onChange={(event) => setGateway(event.target.value)} /></label><label className="field"><span>Mode</span><select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}><option value="path">Path</option><option value="subdomain">Subdomain</option></select></label></div><div className="data-result"><span>{result.ok ? "Gateway URL" : "Invalid IPFS input"}</span><output>{result.ok ? result.value : result.error}</output><CopyButton value={result.ok ? result.value : ""} /></div></div>;
 }
 
@@ -770,7 +924,7 @@ function CsvTool() {
     return { rows, csv: toCsv(rows, options) };
   }, (error) => error instanceof Error ? error.message : String(error));
   const columnLine = columns.length ? `\n  columns: ${JSON.stringify(columns)}, // optional` : "";
-  const usage = `import { toCsv } from "@carl.fyi/data";\n\ntype Cell = string | number | boolean | null;\nconst input = ${JSON.stringify(input)};\nconst parsed: unknown = JSON.parse(input);\nif (!Array.isArray(parsed)) throw new TypeError("Input must be a JSON array");\nconst rows = parsed.map((row: unknown) => {\n  if (row === null || Array.isArray(row) || typeof row !== "object") {\n    throw new TypeError("Every row must be a JSON object");\n  }\n  if (Object.values(row).some(\n    (value) => value !== null && !["string", "number", "boolean"].includes(typeof value),\n  )) {\n    throw new TypeError("Cell values must be strings, numbers, booleans, or null");\n  }\n  return row as Record<string, Cell>;\n});\nconst options = {${columnLine}\n  delimiter: ${JSON.stringify(delimiter)}, // optional\n  includeHeader: ${includeHeader}, // optional\n  newline: ${JSON.stringify(newline)}, // optional\n};\n\nconst csv = toCsv(\n  rows,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value.csv)}` : `throws: ${result.error}`}`;
+  const usage = `import { toCsv } from "@carl.fyi/data";\n\ntype Cell = string | number | boolean | null;\nconst input = ${JSON.stringify(input)};\nconst parsed: unknown = JSON.parse(input);\nif (!Array.isArray(parsed)) throw new TypeError("Input must be a JSON array");\nconst rows = parsed.map((row: unknown) => {\n  if (row === null || Array.isArray(row) || typeof row !== "object") {\n    throw new TypeError("Every row must be a JSON object");\n  }\n  if (Object.values(row).some(\n    (value) => value !== null && !["string", "number", "boolean"].includes(typeof value),\n  )) {\n    throw new TypeError("Cell values must be strings, numbers, booleans, or null");\n  }\n  return row as Record<string, Cell>;\n});\nconst options = {${columnLine}\n  delimiter: ${JSON.stringify(delimiter)}, // optional\n  includeHeader: ${includeHeader}, // optional\n  newline: ${JSON.stringify(newline)}, // optional\n} as const;\n\nconst csv = toCsv(\n  rows,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value.csv)}` : `throws: ${result.error}`}`;
   return <DataToolCompletion id="csv" code={usage}>
     <label className="field"><span>rows · JSON records</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={12} spellCheck={false} /></label>
     <fieldset className="text-option-group"><legend><code>CsvOptions</code></legend><div className="text-option-grid">
@@ -788,32 +942,46 @@ function ThemeTool() {
   const [preference, setPreference] = useState<ThemePreference>("system");
   const [systemDark, setSystemDark] = useState(true);
   const resolved = resolveTheme(preference, systemDark);
+  useToolUsage(`import { resolveTheme } from "@carl.fyi/tokens";\n\nconst theme = resolveTheme(${JSON.stringify(preference)}, ${systemDark});\n// => ${JSON.stringify(resolved)}`);
   return <div className="tool-form"><div className="split"><label className="field"><span>Preference</span><select value={preference} onChange={(event) => setPreference(event.target.value as ThemePreference)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label className="check-field theme-check"><input type="checkbox" checked={systemDark} onChange={(event) => setSystemDark(event.target.checked)} /><span>System prefers dark</span></label></div><div className={"theme-preview " + resolved}><span>Resolved theme</span><strong>{resolved}</strong><p>Small tools, properly themed.</p></div></div>;
 }
 
 function RandomTool() {
   const [length, setLength] = useState(8);
   const [value, setValue] = useState("PRESS-GENERATE");
-  function generate() { setValue(randomCode(length)); }
-  return <div className="tool-form"><label className="field"><span>Code length · {length}</span><input type="range" min="4" max="32" value={length} onChange={(event) => setLength(Number(event.target.value))} /></label><div className="data-result"><span>Readable alphabet · no 0/O or 1/I</span><output>{value}</output><button type="button" onClick={generate}>Generate</button></div><div className="action-row"><span className="fine-print">Cryptographic entropy with unbiased rejection sampling</span><CopyButton value={value === "PRESS-GENERATE" ? "" : value} /></div></div>;
+  const [deterministic, setDeterministic] = useState(false);
+  const deterministicBytes = (size: number) => Uint8Array.from({ length: size }, (_, index) => (index * 31 + 17) % 256);
+  useToolUsage(`import { randomCode } from "@carl.fyi/runtime";\n\n${deterministic ? "const randomBytes = (size: number) => Uint8Array.from({ length: size }, (_, index) => (index * 31 + 17) % 256);\nconst code = randomCode(" + length + ", { randomBytes }); // options optional" : `const code = randomCode(${length}); // options optional`}\n// => a ${length}-character ${deterministic ? "deterministic test" : "cryptographically random"} code`);
+  function generate() { setValue(randomCode(length, deterministic ? { randomBytes: deterministicBytes } : {})); }
+  return <div className="tool-form"><label className="field"><span>length · {length}</span><input type="range" min="4" max="32" value={length} onChange={(event) => setLength(Number(event.target.value))} /></label><label className="check-field"><input type="checkbox" checked={deterministic} onChange={(event) => setDeterministic(event.target.checked)} /><span>options.randomBytes · deterministic test source</span></label><div className="data-result"><span>Readable alphabet · no 0/O or 1/I</span><output>{value}</output><button type="button" onClick={generate}>Generate</button></div><div className="action-row"><span className="fine-print">{deterministic ? "Injected deterministic bytes for repeatable testing" : "Cryptographic entropy with unbiased rejection sampling"}</span><CopyButton value={value === "PRESS-GENERATE" ? "" : value} /></div></div>;
 }
 
 function DateRangeTool() {
   const [start, setStart] = useState("2024-01-01");
   const [end, setEnd] = useState("2026-08-01");
+  const [locale, setLocale] = useState("en-GB");
+  const [presentLabel, setPresentLabel] = useState("Present");
+  const [month, setMonth] = useState<"short" | "long">("short");
   const [path, setPath] = useState("writing/260826-tools.mdx");
-  const result = fromThrowable(() => formatDateRange(start, end || null, { locale: "en-GB" }), (error) => error instanceof Error ? error.message : String(error));
-  const prefixed = dateFromPrefixedPath(path);
-  return <div className="tool-form"><div className="split"><label className="field"><span>Start</span><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label><label className="field"><span>End · empty means present</span><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label></div><div className="data-result"><span>Date range</span><output>{result.ok ? result.value : result.error}</output></div><label className="field range-field"><span>Date-prefixed path</span><input value={path} onChange={(event) => setPath(event.target.value)} /></label><p className="fine-print">{prefixed ? "Parsed · " + prefixed.toISOString().slice(0, 10) : "No valid YYMMDD prefix found"}</p></div>;
+  const [pivotYearInput, setPivotYearInput] = useState("70");
+  const pivotYear = optionalNumberFromInput(pivotYearInput);
+  const rangeOptions = { ...(locale ? { locale } : {}), presentLabel, month };
+  const range = fromThrowable(() => formatDateRange(start, end || null, rangeOptions), (error) => error instanceof Error ? error.message : String(error));
+  const prefixed = pivotYear === undefined ? dateFromPrefixedPath(path) : dateFromPrefixedPath(path, pivotYear);
+  const pathResult = prefixed?.toISOString() ?? null;
+  const localeLine = locale ? `  locale: ${JSON.stringify(locale)}, // optional\n` : "";
+  const pivotLine = pivotYear === undefined ? "" : `,\n  Number(${JSON.stringify(pivotYearInput)}) // optional`;
+  const source = `import { dateFromPrefixedPath, formatDateRange } from "@carl.fyi/format";\n\nconst rangeOptions = {\n${localeLine}  presentLabel: ${JSON.stringify(presentLabel)}, // optional\n  month: ${JSON.stringify(month)}, // optional\n} as const;\nconst range = formatDateRange(\n  ${JSON.stringify(start)},\n  ${end ? JSON.stringify(end) : "null"},\n  rangeOptions, // optional\n);\n// ${range.ok ? `=> ${JSON.stringify(range.value)}` : `throws: ${range.error}`}\n\nconst date = dateFromPrefixedPath(\n  ${JSON.stringify(path)}${pivotLine}\n);\n// => ${JSON.stringify(pathResult)}`;
+  return <FormatToolCompletion id="date-range" code={source}><div className="split"><label className="field"><span>start · UTC date</span><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label><label className="field"><span>end · empty means ongoing</span><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label></div><fieldset className="text-option-group"><legend><code>DateRangeOptions</code></legend><div className="text-option-grid"><label className="field"><span>options.locale · empty uses default</span><input value={locale} onChange={(event) => setLocale(event.target.value)} /></label><label className="field"><span>options.presentLabel</span><input value={presentLabel} onChange={(event) => setPresentLabel(event.target.value)} /></label><label className="field"><span>options.month</span><select value={month} onChange={(event) => setMonth(event.target.value as typeof month)}><option value="short">Short · Jan</option><option value="long">Long · January</option></select></label></div></fieldset><div className="data-result"><span>{range.ok ? "Formatted date range" : "Invalid date range"}</span><output>{range.ok ? range.value : range.error}</output><CopyButton value={range.ok ? range.value : ""} /></div><fieldset className="text-option-group"><legend><code>dateFromPrefixedPath</code></legend><div className="split"><label className="field"><span>path · YYMMDD-prefixed segment</span><input value={path} onChange={(event) => setPath(event.target.value)} /></label><label className="field"><span>pivotYear</span><input type="number" step="1" value={pivotYearInput} onChange={(event) => setPivotYearInput(event.target.value)} /></label></div></fieldset><div className="data-result"><span>{pathResult ? "Parsed path date · midnight UTC" : "No valid YYMMDD prefix found"}</span><output>{pathResult ?? "null"}</output><CopyButton value={pathResult ?? ""} /></div></FormatToolCompletion>;
 }
 
 function ToolBody({ id, initialParams }: { id: ToolId; initialParams?: Readonly<Record<string, string>> }) {
-  if (id === "ethereum") return <EthereumTool />;
-  if (id === "mesh") return <MeshTool />;
-  if (id === "scatter") return <ScatterTool />;
-  if (id === "music-id") return <MusicIdentifierTool />;
-  if (id === "album-match") return <AlbumMatchTool />;
-  if (id === "keywords") return <KeywordTool />;
+  if (id === "ethereum") return <RemainingToolCompletion id={id}><EthereumTool /></RemainingToolCompletion>;
+  if (id === "mesh") return <RemainingToolCompletion id={id}><MeshTool /></RemainingToolCompletion>;
+  if (id === "scatter") return <RemainingToolCompletion id={id}><ScatterTool /></RemainingToolCompletion>;
+  if (id === "music-id") return <RemainingToolCompletion id={id}><MusicIdentifierTool /></RemainingToolCompletion>;
+  if (id === "album-match") return <RemainingToolCompletion id={id}><AlbumMatchTool /></RemainingToolCompletion>;
+  if (id === "keywords") return <RemainingToolCompletion id={id}><KeywordTool /></RemainingToolCompletion>;
   if (id === "json") return <JsonTool />;
   if (id === "html") return <HtmlTool />;
   if (id === "markdown") return <MarkdownTool />;
@@ -823,32 +991,32 @@ function ToolBody({ id, initialParams }: { id: ToolId; initialParams?: Readonly<
   if (id === "bytes") return <BytesTool />;
   if (id === "duration") return <DurationTool />;
   if (id === "time-ago") return <TimeAgoTool />;
-  if (id === "debounce") return <DebounceTool />;
-  if (id === "backoff") return <BackoffTool />;
+  if (id === "debounce") return <RemainingToolCompletion id={id}><DebounceTool /></RemainingToolCompletion>;
+  if (id === "backoff") return <RemainingToolCompletion id={id}><BackoffTool /></RemainingToolCompletion>;
   if (id === "arrays") return <ArraysTool />;
   if (id === "files") return <FilesTool initialParams={initialParams} />;
-  if (id === "result") return <ResultTool />;
+  if (id === "result") return <RemainingToolCompletion id={id}><ResultTool /></RemainingToolCompletion>;
   if (id === "git-branch") return <GitBranchTool />;
-  if (id === "url") return <UrlTool />;
-  if (id === "pagination") return <PaginationTool />;
-  if (id === "uuid") return <UuidTool />;
+  if (id === "url") return <RemainingToolCompletion id={id}><UrlTool /></RemainingToolCompletion>;
+  if (id === "pagination") return <RemainingToolCompletion id={id}><PaginationTool /></RemainingToolCompletion>;
+  if (id === "uuid") return <RemainingToolCompletion id={id}><UuidTool /></RemainingToolCompletion>;
   if (id === "timestamp") return <TimestampTool />;
   if (id === "base64") return <Base64Tool />;
   if (id === "markdown-path") return <PathTool />;
   if (id === "markdown-links") return <MarkdownLinksTool />;
   if (id === "rich-text") return <RichTextTool />;
-  if (id === "hash-cache") return <HashTool />;
-  if (id === "tokens") return <TokensTool />;
-  if (id === "raster") return <RasterTool />;
-  if (id === "ai-cost") return <AiCostTool />;
-  if (id === "relevance") return <RelevanceTool />;
-  if (id === "ipfs") return <IpfsTool />;
+  if (id === "hash-cache") return <RemainingToolCompletion id={id}><HashTool /></RemainingToolCompletion>;
+  if (id === "tokens") return <RemainingToolCompletion id={id}><TokensTool /></RemainingToolCompletion>;
+  if (id === "raster") return <RemainingToolCompletion id={id}><RasterTool /></RemainingToolCompletion>;
+  if (id === "ai-cost") return <RemainingToolCompletion id={id}><AiCostTool /></RemainingToolCompletion>;
+  if (id === "relevance") return <RemainingToolCompletion id={id}><RelevanceTool /></RemainingToolCompletion>;
+  if (id === "ipfs") return <RemainingToolCompletion id={id}><IpfsTool /></RemainingToolCompletion>;
   if (id === "contact") return <ContactTool />;
   if (id === "csv") return <CsvTool />;
-  if (id === "theme") return <ThemeTool />;
-  if (id === "random") return <RandomTool />;
+  if (id === "theme") return <RemainingToolCompletion id={id}><ThemeTool /></RemainingToolCompletion>;
+  if (id === "random") return <RemainingToolCompletion id={id}><RandomTool /></RemainingToolCompletion>;
   if (id === "date-range") return <DateRangeTool />;
-  return <TypographyTool />;
+  return <RemainingToolCompletion id="typography"><TypographyTool /></RemainingToolCompletion>;
 }
 
 function ScatterHeaderBackground() {

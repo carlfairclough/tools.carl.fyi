@@ -13,8 +13,11 @@ export interface KeywordMatchAnalysis {
 }
 
 export interface KeywordMatchOptions {
+  /** Maximum number of terms and phrases to retain. @defaultValue `25` */
   maxKeywords?: number;
+  /** Multiplier applied to recurring two-word phrases. @defaultValue `2` */
   phraseWeight?: number;
+  /** Additional case-insensitive words to exclude. @defaultValue `[]` */
   extraStopwords?: Iterable<string>;
 }
 
@@ -41,6 +44,14 @@ export function tokenizeForMatching(text: string): Token[] {
   });
 }
 
+/** Extract weighted keywords and recurring phrases from reference text.
+ * @remarks Matching is case-insensitive, common stopwords and standalone numbers are removed, and recurring phrases replace their component words.
+ * @param referenceText - Source text from which keywords are derived.
+ * @param options - Result limit, phrase weighting, and extra stopwords.
+ * @returns Keywords sorted by descending weight and then alphabetically.
+ * @example
+ * const keywords = extractKeywords("Design tokens make design systems consistent.", { maxKeywords: 10 });
+ */
 export function extractKeywords(referenceText: string, options: KeywordMatchOptions = {}): Keyword[] {
   const maxKeywords = Math.max(1, Math.round(options.maxKeywords ?? 25));
   const phraseWeight = Math.max(1, options.phraseWeight ?? 2);
@@ -81,6 +92,18 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** Measure how many extracted reference keywords appear in comparison text.
+ * @remarks Phrases require adjacent tokens while single words use exact token matching. An empty keyword set scores 100.
+ * @param referenceText - Text that defines the important terms.
+ * @param comparisonText - Text checked for keyword coverage.
+ * @param options - Extraction limit, phrase weighting, and extra stopwords.
+ * @returns Score, matched and missing keywords, the full keyword set, and a readable summary.
+ * @example
+ * const analysis = analyzeKeywordMatch(
+ *   "Design tokens support consistent interfaces.",
+ *   "Use design tokens across the interface.",
+ * );
+ */
 export function analyzeKeywordMatch(
   referenceText: string,
   comparisonText: string,

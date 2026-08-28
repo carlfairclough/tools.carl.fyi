@@ -9,9 +9,13 @@ import {
 } from "react";
 
 export type TypographyStep = {
+  /** CSS font size or numeric pixel size. */
   size: number | string;
+  /** CSS font weight. */
   weight?: CSSProperties["fontWeight"];
+  /** Whether the step uses italic styling. @defaultValue `false` */
   italic?: boolean;
+  /** CSS colour value or supported utility classes. */
   color?: string;
 };
 
@@ -102,7 +106,17 @@ export function createTypography(steps: TypographySteps) {
   return { Typography: BoundTypography, Text, H1, H2, H3, P, Small } as const;
 }
 
-/** Generate a small, editable module from a scale configured in the browser tool. */
+/** Generate an editable TypeScript module from a typography scale.
+ * @remarks Known semantic step names add matching component exports; every step remains available through the generated provider and generic `Text` component.
+ * @param steps - Named typography steps embedded into the module.
+ * @param packageName - Import source for `createTypography`.
+ * @returns Complete TypeScript source that creates and exports the configured typography components.
+ * @example
+ * const source = generateTypographySource({
+ *   h1: { size: 56, weight: 600, color: "#172033" },
+ *   p: { size: 16, weight: 400 },
+ * });
+ */
 export function generateTypographySource(steps: TypographySteps, packageName = "@carl.fyi/typography") {
   const exports = Object.keys(steps)
     .map((step) => componentForStep[step as keyof typeof componentForStep])

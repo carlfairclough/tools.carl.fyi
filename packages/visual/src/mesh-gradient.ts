@@ -1,7 +1,11 @@
 export interface MeshGradientOptions {
+  /** Number of radial layers, clamped from two to sixteen. @defaultValue `7` */
   stops?: number;
+  /** HSL saturation percentage, clamped from zero to 100. @defaultValue `88` */
   saturation?: number;
+  /** Base HSL lightness percentage, clamped from ten to 95. @defaultValue `72` */
   lightness?: number;
+  /** Approximate radial spread percentage, clamped from 20 to 90. @defaultValue `55` */
   spread?: number;
 }
 
@@ -42,7 +46,15 @@ function bounded(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Generate a deterministic layered radial-gradient from any string seed. */
+/** Generate a deterministic layered radial gradient from any string seed.
+ * @remarks Numeric options are rounded or clamped into safe display ranges, so the same seed and options always produce the same CSS.
+ * @param seed - Stable string used to seed colours and positions.
+ * @param options - Layer count, colour, lightness, and spread controls.
+ * @returns A fallback colour, layered CSS image, and structured stops.
+ * @example
+ * const mesh = seededMeshGradient("carl.fyi", { stops: 7 });
+ * element.style.backgroundImage = mesh.backgroundImage;
+ */
 export function seededMeshGradient(seed: string, options: MeshGradientOptions = {}): MeshGradient {
   const count = bounded(Math.round(options.stops ?? 7), 2, 16);
   const saturation = bounded(options.saturation ?? 88, 0, 100);

@@ -120,6 +120,132 @@ test("renders every Data item with the shared completion contract in order", asy
   }
 });
 
+test("renders every Format item with the shared completion contract in order", async (context) => {
+  const resultLabels = {
+    compact: "Compact value",
+    currency: "Formatted amount",
+    bytes: "File size",
+    duration: "Duration",
+    "time-ago": "Relative time · deterministic UTC preview",
+    timestamp: "ISO date · UTC",
+    "date-range": "Formatted date range",
+  };
+
+  for (const [tool, resultLabel] of Object.entries(resultLabels)) {
+    await context.test(tool, async () => {
+      const response = await render(`/packages/format?tool=${tool}`);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      const completion = html.indexOf(`data-tool-kind="format" data-tool="${tool}"`);
+      const input = html.indexOf("<input", completion);
+      const result = html.indexOf(resultLabel, input);
+      const code = html.indexOf('class="code-block', result);
+      const api = html.indexOf('class="api-documentation', code);
+      const install = html.indexOf('class="package-strip', api);
+
+      assert.ok(completion >= 0, `missing completion wrapper for ${tool}`);
+      assert.ok(input > completion, `missing interactive input for ${tool}`);
+      assert.ok(result > input, `missing visible result for ${tool}`);
+      assert.ok(code > result, `missing shared CodeBlock for ${tool}`);
+      assert.ok(api > code, `missing API documentation for ${tool}`);
+      assert.ok(install > api, `missing package strip for ${tool}`);
+      assert.match(html.slice(code, api), /Usage · TypeScript/);
+      assert.match(html.slice(api, install), /API reference/);
+    });
+  }
+});
+
+test("renders every Text item with the shared completion contract in order", async (context) => {
+  const resultLabels = {
+    html: "Plain text",
+    markdown: "Plain text",
+    slug: "Slug",
+    files: "Sanitised filename",
+    "git-branch": "Branch · title slug",
+    "markdown-path": "Joined path",
+    "markdown-links": "Rewritten ·",
+    "rich-text": "Safe preview",
+    contact: "Likely email",
+  };
+
+  for (const [tool, resultLabel] of Object.entries(resultLabels)) {
+    await context.test(tool, async () => {
+      const response = await render(`/packages/text?tool=${tool}`);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      const completion = html.indexOf(`data-tool-kind="text" data-tool="${tool}"`);
+      const input = [html.indexOf("<input", completion), html.indexOf("<textarea", completion), html.indexOf("<select", completion)]
+        .filter((index) => index >= 0)
+        .sort((left, right) => left - right)[0] ?? -1;
+      const result = html.indexOf(resultLabel, input);
+      const code = html.indexOf('class="code-block', result);
+      const api = html.indexOf('class="api-documentation', code);
+      const install = html.indexOf('class="package-strip', api);
+
+      assert.ok(completion >= 0, `missing completion wrapper for ${tool}`);
+      assert.ok(input > completion, `missing interactive input for ${tool}`);
+      assert.ok(result > input, `missing visible result for ${tool}`);
+      assert.ok(code > result, `missing shared CodeBlock for ${tool}`);
+      assert.ok(api > code, `missing API documentation for ${tool}`);
+      assert.ok(install > api, `missing package strip for ${tool}`);
+    });
+  }
+});
+
+test("renders every remaining package item with the shared completion contract in order", async (context) => {
+  const packageItems = {
+    runtime: {
+      debounce: "Debounced value",
+      backoff: "Ready",
+      result: "Serialisable Result",
+      "hash-cache": "SHA-256 cache key",
+      random: "Readable alphabet",
+    },
+    web: {
+      "music-id": "Call and return value",
+      url: "Host label",
+      pagination: "Parsed query",
+      uuid: "Valid UUID",
+    },
+    visual: {
+      mesh: "background-color",
+      scatter: "placed ·",
+      raster: "Generated terminal icon",
+    },
+    music: { "album-match": "% match" },
+    keywords: { keywords: "% match", relevance: "Building design tokens" },
+    tokens: { tokens: "CSS variables", theme: "Resolved theme" },
+    ai: { "ai-cost": "input tokens" },
+    web3: { ethereum: "Truncated", ipfs: "Gateway URL" },
+    typography: { typography: "Live component preview" },
+  };
+
+  for (const [packageSlug, items] of Object.entries(packageItems)) {
+    for (const [tool, resultLabel] of Object.entries(items)) {
+      await context.test(`${packageSlug}/${tool}`, async () => {
+        const response = await render(`/packages/${packageSlug}?tool=${tool}`);
+        assert.equal(response.status, 200);
+        const html = await response.text();
+        const completion = html.indexOf(`data-tool-kind="${packageSlug}" data-tool="${tool}"`);
+        const input = [html.indexOf("<input", completion), html.indexOf("<textarea", completion), html.indexOf("<select", completion)]
+          .filter((index) => index >= 0)
+          .sort((left, right) => left - right)[0] ?? -1;
+        const result = html.indexOf(resultLabel, input);
+        const code = html.indexOf('class="code-block', result);
+        const api = html.indexOf('class="api-documentation', code);
+        const install = html.indexOf('class="package-strip', api);
+
+        assert.ok(completion >= 0, `missing completion wrapper for ${packageSlug}/${tool}`);
+        assert.ok(input > completion, `missing interactive input for ${packageSlug}/${tool}`);
+        assert.ok(result > input, `missing visible result for ${packageSlug}/${tool}`);
+        assert.ok(code > result, `missing shared CodeBlock for ${packageSlug}/${tool}`);
+        assert.ok(api > code, `missing API documentation for ${packageSlug}/${tool}`);
+        assert.ok(install > api, `missing package strip for ${packageSlug}/${tool}`);
+      });
+    }
+  }
+});
+
 for (const [slug, title, tool] of [
   ["data", "Data", "JSON extractor"],
   ["text", "Text", "HTML to text"],

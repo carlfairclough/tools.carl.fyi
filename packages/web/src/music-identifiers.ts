@@ -176,6 +176,14 @@ function parseMusicBrainz(url: URL): MusicIdentifier | null {
   };
 }
 
+/** Parse a supported music-service URL or URI into a canonical identifier.
+ * @remarks Spotify, Apple Music, Discogs, Deezer, Last.fm, and MusicBrainz links are recognised without network access. Tracking parameters are removed from canonical URLs.
+ * @param input - Provider URL, schemeless URL, or Spotify URI to inspect.
+ * @returns The platform, entity type, identifier, and canonical URL, or `null` when no supported identifier is found.
+ * @example
+ * const release = parseMusicIdentifier("spotify:album:4aawyAB9vmqN3uQ7FjRGTy");
+ * console.log(release?.canonicalUrl);
+ */
 export function parseMusicIdentifier(input: string): MusicIdentifier | null {
   const raw = input.trim();
   if (!raw) return null;

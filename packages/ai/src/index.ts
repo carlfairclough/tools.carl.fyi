@@ -1,14 +1,40 @@
 export interface ModelPrice {
+  /** Input price in US dollars per million tokens, or `null` when unknown. */
   inputCostPerMillion: number | null;
+  /** Output price in US dollars per million tokens, or `null` when unknown. */
   outputCostPerMillion: number | null;
+  /** Whether inference runs locally or on a hosted service. */
   location?: "local" | "hosted";
 }
 
+/** Estimate a text token count from its character length.
+ * @remarks This fast heuristic always returns at least one token and does not replace a model-specific tokenizer.
+ * @param text - Text whose token count should be estimated.
+ * @param charactersPerToken - Positive average character count per token.
+ * @returns The estimated whole-token count, rounded upward.
+ * @throws A `RangeError` when `charactersPerToken` is not positive.
+ * @example
+ * const tokens = estimateTokens("Summarise this brief.", 4);
+ */
 export function estimateTokens(text: string, charactersPerToken = 4): number {
   if (!(charactersPerToken > 0)) throw new RangeError("charactersPerToken must be greater than zero");
   return Math.max(1, Math.ceil(text.length / charactersPerToken));
 }
 
+/** Estimate the US-dollar cost of one model invocation.
+ * @remarks Unknown hosted rates return `null`; a fully unpriced local model returns zero.
+ * @param price - Per-million input and output rates plus optional hosting location.
+ * @param inputTokens - Non-negative input token count.
+ * @param outputTokens - Non-negative output token count.
+ * @returns Estimated dollars, zero for a fully local model, or `null` for unknown pricing.
+ * @throws A `RangeError` for negative or non-finite token counts.
+ * @example
+ * const cost = estimateModelCost(
+ *   { inputCostPerMillion: 3, outputCostPerMillion: 15 },
+ *   250,
+ *   800,
+ * );
+ */
 export function estimateModelCost(price: ModelPrice, inputTokens: number, outputTokens: number): number | null {
   if (inputTokens < 0 || outputTokens < 0 || !Number.isFinite(inputTokens + outputTokens)) throw new RangeError("token counts must be non-negative and finite");
   if (price.location === "local" && price.inputCostPerMillion === null && price.outputCostPerMillion === null) return 0;

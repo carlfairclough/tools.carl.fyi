@@ -1,13 +1,20 @@
 export interface ReleaseTarget {
+  /** Desired release title. */
   title: string;
+  /** Desired artist when known. */
   artist?: string | null;
+  /** Desired release year when known. */
   year?: number | null;
 }
 
 export interface ReleaseCandidate {
+  /** Stable catalogue identifier. */
   id: string;
+  /** Candidate release title. */
   title: string;
+  /** Candidate artist name. */
   artist: string;
+  /** Candidate release year when known. */
   year?: number | null;
 }
 
@@ -67,6 +74,17 @@ function compareYear(target?: number | null, candidate?: number | null): number 
   return difference === 0 ? 1 : difference === 1 ? 0.6 : difference <= 2 ? 0.3 : 0;
 }
 
+/** Score one release candidate against a desired title, artist, and year.
+ * @remarks Title contributes 55%, artist 35%, and year 10%. Edition markers and accents are normalised before text comparison.
+ * @param target - Desired release metadata.
+ * @param candidate - Catalogue release to compare.
+ * @returns Overall confidence and component scores from zero to one.
+ * @example
+ * const score = scoreReleaseCandidate(
+ *   { title: "Blue Train", artist: "John Coltrane", year: 1957 },
+ *   { id: "release-1", title: "Blue Train (Remastered)", artist: "John Coltrane", year: 1957 },
+ * );
+ */
 export function scoreReleaseCandidate(target: ReleaseTarget, candidate: ReleaseCandidate): ReleaseScore {
   const title = stringSimilarity(target.title, candidate.title);
   const artist = target.artist ? stringSimilarity(target.artist, candidate.artist) : 0.5;
@@ -75,10 +93,28 @@ export function scoreReleaseCandidate(target: ReleaseTarget, candidate: ReleaseC
   return { confidence, title, artist, year };
 }
 
+/** Select and classify the strongest release candidate.
+ * @remarks Candidate order breaks equal-score ties. Matches below `minimum` are discarded and those at or above `verifiedAt` are marked verified.
+ * @param target - Desired release metadata.
+ * @param candidates - Catalogue releases to rank.
+ * @param options - Confidence thresholds for matching and verification.
+ * @returns The best candidate, its component score, and verification status.
+ * @example
+ * const match = pickBestReleaseMatch(
+ *   { title: "Blue Train", artist: "John Coltrane" },
+ *   [{ id: "release-1", title: "Blue Train", artist: "John Coltrane", year: 1957 }],
+ *   { verifiedAt: 0.75 },
+ * );
+ */
 export function pickBestReleaseMatch(
   target: ReleaseTarget,
   candidates: readonly ReleaseCandidate[],
-  options: { verifiedAt?: number; minimum?: number } = {},
+  options: {
+    /** Confidence required for `verified` status. @defaultValue `0.75` */
+    verifiedAt?: number;
+    /** Confidence below which no candidate is returned. @defaultValue `0.4` */
+    minimum?: number;
+  } = {},
 ): BestReleaseMatch {
   const verifiedAt = options.verifiedAt ?? 0.75;
   const minimum = options.minimum ?? 0.4;

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { scatterImageLayout, type Rect } from "../packages/visual/src/index";
 import { clearSavedScatterPositions, ImageScatter } from "./image-scatter";
+import { useToolUsage } from "./tool-usage";
 
 type AvoidZone = Rect & { key: number };
 
@@ -69,6 +70,8 @@ export function ScatterTool() {
     overlapRatio: controls.overlapRatio,
   }), [controls.avoidZones, controls.gap, controls.maxAttemptsPerItem, controls.maxSizeRatio, controls.minSizeRatio, controls.overlapRatio, seed]);
   const result = useMemo(() => scatterImageLayout(items, bounds, options), [bounds, items, options]);
+  const source = `import { scatterImageLayout } from "@carl.fyi/visual";\n\nconst items = ${JSON.stringify(items, null, 2)};\nconst bounds = ${JSON.stringify(bounds, null, 2)};\nconst options = ${JSON.stringify(options, null, 2)};\n\nconst result = scatterImageLayout(items, bounds, options);\n// => ${result.placements.length} placed, ${result.unplaced.length} unplaced`;
+  useToolUsage(source);
   const storageKey = `tools-carl-fyi:image-scatter:${controls.seedType}:${String(seed)}:${controls.idPrefix}`;
 
   function setControl<Key extends keyof ScatterControls>(key: Key, value: ScatterControls[Key]) {

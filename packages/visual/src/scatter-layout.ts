@@ -1,15 +1,21 @@
 export interface Size {
+  /** Available width in layout units. */
   width: number;
+  /** Available height in layout units. */
   height: number;
 }
 
 export interface Rect extends Size {
+  /** Horizontal coordinate from the left edge. */
   x: number;
+  /** Vertical coordinate from the top edge. */
   y: number;
 }
 
 export interface ScatterItem {
+  /** Stable identifier returned with the placement. */
   id: string;
+  /** Optional width-to-height ratio; an automatic ratio is used when omitted. */
   aspectRatio?: number;
 }
 
@@ -19,12 +25,19 @@ export interface ScatterPlacement extends Rect {
 }
 
 export interface ScatterLayoutOptions {
+  /** Deterministic seed; item identifiers are used when omitted. */
   seed?: string | number;
+  /** Minimum clearance between collision rectangles. @defaultValue `8` */
   gap?: number;
+  /** Random positions tried before an item is left unplaced. @defaultValue `1500` */
   maxAttemptsPerItem?: number;
+  /** Rectangles that placements must avoid. @defaultValue `[]` */
   avoid?: Rect[];
+  /** Minimum item width relative to the shortest bound. @defaultValue `0.18` */
   minSizeRatio?: number;
+  /** Maximum item width relative to the shortest bound. @defaultValue `0.36` */
   maxSizeRatio?: number;
+  /** Fraction inset from each placement during collision tests. @defaultValue `0.18` */
   overlapRatio?: number;
 }
 
@@ -79,7 +92,20 @@ export function rectanglesOverlap(left: Rect, right: Rect, gap = 0): boolean {
   );
 }
 
-/** Deterministically place image-like rectangles inside bounds. */
+/** Deterministically place image-like rectangles inside bounds.
+ * @remarks Larger generated items are placed first. Items that cannot fit without violating collision and exclusion rules are reported separately.
+ * @param items - Stable identifiers and optional aspect ratios to place.
+ * @param bounds - Positive width and height of the available canvas.
+ * @param options - Seed, sizing, collision, exclusion, and attempt controls.
+ * @returns Successful placements plus identifiers that could not be placed.
+ * @throws A `RangeError` when either bound is not positive.
+ * @example
+ * const result = scatterImageLayout(
+ *   [{ id: "one", aspectRatio: 1 }, { id: "two", aspectRatio: 1.5 }],
+ *   { width: 800, height: 460 },
+ *   { seed: "portfolio", gap: 8 },
+ * );
+ */
 export function scatterImageLayout(
   items: readonly ScatterItem[],
   bounds: Size,

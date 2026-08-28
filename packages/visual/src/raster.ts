@@ -60,7 +60,25 @@ function parseHex(value: string): Rgb {
   return [Number.parseInt(match[1].slice(0, 2), 16), Number.parseInt(match[1].slice(2, 4), 16), Number.parseInt(match[1].slice(4, 6), 16)];
 }
 
-export function createTerminalIcon(options: { size?: number; background?: string; tile?: string; accent?: string } = {}): { width: number; height: number; rgba: Uint8Array; png: Uint8Array } {
+/** Create a dependency-free terminal-style RGBA icon and PNG.
+ * @remarks Colours must be six-digit hexadecimal strings. The generated PNG uses deterministic uncompressed DEFLATE blocks.
+ * @param options - Pixel size and three icon colours.
+ * @returns Dimensions together with raw RGBA pixels and encoded PNG bytes.
+ * @throws A `RangeError` for sizes outside 16 to 1024, or a `TypeError` for invalid colours.
+ * @example
+ * const icon = createTerminalIcon({ size: 128, accent: "#d9ff43" });
+ * const src = pngDataUrl(icon.png);
+ */
+export function createTerminalIcon(options: {
+  /** Square icon size in pixels. @defaultValue `128` */
+  size?: number;
+  /** Canvas colour as six-digit hex. @defaultValue `"#15151f"` */
+  background?: string;
+  /** Rounded tile colour as six-digit hex. @defaultValue `"#1c1c2a"` */
+  tile?: string;
+  /** Terminal glyph colour as six-digit hex. @defaultValue `"#7c5cff"` */
+  accent?: string;
+} = {}): { width: number; height: number; rgba: Uint8Array; png: Uint8Array } {
   const size = options.size ?? 128;
   if (!Number.isInteger(size) || size < 16 || size > 1024) throw new RangeError("size must be between 16 and 1024");
   const background = parseHex(options.background ?? "#15151f");
@@ -89,6 +107,14 @@ export function createTerminalIcon(options: { size?: number; background?: string
   return { width: size, height: size, rgba, png: encodePngRgba(size, size, rgba) };
 }
 
+/** Encode PNG bytes as a browser-ready data URL.
+ * @remarks Bytes are converted in chunks to avoid overflowing the argument limit of `String.fromCharCode`.
+ * @param png - Complete PNG byte sequence.
+ * @returns A `data:image/png;base64` URL.
+ * @example
+ * const icon = createTerminalIcon();
+ * document.querySelector("img")!.src = pngDataUrl(icon.png);
+ */
 export function pngDataUrl(png: Uint8Array): string {
   let binary = "";
   for (let offset = 0; offset < png.length; offset += 8192) binary += String.fromCharCode(...png.subarray(offset, offset + 8192));

@@ -49,7 +49,23 @@ export function tokensToDtcg(tree: TokenTree): Record<string, unknown> {
   return convert(tree);
 }
 
-export function compileTokens(tree: TokenTree, options: { prefix?: string; selector?: string } = {}) {
+/** Compile a nested token tree into flat, CSS, and DTCG representations.
+ * @remarks String aliases such as `{color.blue.500}` become CSS variable references while remaining intact in DTCG output.
+ * @param tree - Nested design-token groups and leaf values.
+ * @param options - CSS custom-property prefix and containing selector.
+ * @returns Flat tokens, a CSS declaration block, and DTCG-compatible JSON.
+ * @example
+ * const output = compileTokens(
+ *   { color: { brand: { value: "#3366ff", type: "color" } } },
+ *   { prefix: "carl", selector: ":root" },
+ * );
+ */
+export function compileTokens(tree: TokenTree, options: {
+  /** CSS custom-property namespace. @defaultValue `"tokens"` */
+  prefix?: string;
+  /** Selector containing generated declarations. @defaultValue `":root"` */
+  selector?: string;
+} = {}) {
   return { flat: flattenTokens(tree, options.prefix), css: tokensToCss(tree, options), dtcg: tokensToDtcg(tree) };
 }
 

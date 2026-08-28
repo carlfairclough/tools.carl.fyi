@@ -1,5 +1,13 @@
 export type HashInput = string | ArrayBuffer | Uint8Array;
 
+/** Hash text or bytes with SHA-256 and encode the digest as lowercase hexadecimal.
+ * @remarks The input is copied before Web Crypto receives it, so callers may safely reuse their original buffer.
+ * @param input - UTF-8 text, an `ArrayBuffer`, or a typed byte array.
+ * @returns A promise for the 64-character hexadecimal digest.
+ * @example
+ * const key = await sha256Hex("Useful things for making things.");
+ * console.log(key.length); // 64
+ */
 export async function sha256Hex(input: HashInput): Promise<string> {
   const source = typeof input === "string" ? new TextEncoder().encode(input) : new Uint8Array(input);
   const data = new Uint8Array(source.byteLength);

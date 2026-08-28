@@ -1,9 +1,20 @@
 export interface NormalizeHttpUrlOptions {
+  /** Protocol added when the input omits one. @defaultValue `"https:"` */
   defaultProtocol?: "http:" | "https:";
+  /** Remove the URL fragment from the returned value. @defaultValue `false` */
   stripHash?: boolean;
 }
 
-/** Normalise an HTTP(S) URL, adding HTTPS when the scheme is omitted. */
+/** Normalise an HTTP(S) URL and add a default protocol when needed.
+ * @remarks Only HTTP and HTTPS inputs are accepted. The native `URL` serializer normalises casing, ports, and path syntax.
+ * @param input - Absolute or schemeless HTTP URL.
+ * @param options - Default protocol and fragment handling.
+ * @returns A fully qualified serialised URL.
+ * @throws A `TypeError` for empty, malformed, non-HTTP, or hostless input.
+ * @example
+ * const url = normalizeHttpUrl("www.example.com/docs#start", { stripHash: true });
+ * // "https://www.example.com/docs"
+ */
 export function normalizeHttpUrl(input: string, options: NormalizeHttpUrlOptions = {}): string {
   const trimmed = input.trim();
   if (!trimmed) throw new TypeError("URL must not be empty");
@@ -33,7 +44,13 @@ export function hostLabel(input: string): string | null {
   }
 }
 
-/** Make a human-friendly organisation guess from a hostname. */
+/** Infer a human-friendly organisation label from a URL hostname.
+ * @remarks Common country-code second-level suffixes are skipped before title-casing the registrable label. This is a display heuristic, not a public-suffix parser.
+ * @param input - Absolute or schemeless HTTP URL.
+ * @returns A title-cased organisation guess, or `null` for invalid input.
+ * @example
+ * companyFromUrl("https://www.openai.com/research"); // "Openai"
+ */
 export function companyFromUrl(input: string): string | null {
   const host = hostLabel(input);
   if (!host) return null;
