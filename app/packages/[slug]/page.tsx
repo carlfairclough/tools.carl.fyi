@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PackageWorkbench } from "../../page";
+import { packages } from "../../package-data";
+
+type PackagePageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export function generateStaticParams() {
+  return packages.map(({ slug }) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: PackagePageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const item = packages.find((entry) => entry.slug === slug);
+  if (!item) return {};
+  const title = `${item.name} — tools.carl.fyi`;
+  return {
+    title,
+    description: item.description,
+    openGraph: { title, description: item.description, images: [] },
+    twitter: { title, description: item.description, images: [] },
+  };
+}
+
+export default async function PackagePage({ params, searchParams }: PackagePageProps) {
+  const { slug } = await params;
+  const query = await searchParams;
+  const item = packages.find((entry) => entry.slug === slug);
+  if (!item) notFound();
+  const initialParams = Object.fromEntries(Object.entries(query).flatMap(([name, value]) => typeof value === "string" ? [[name, value]] : []));
+  return <main><header className="site-header"><Link className="wordmark" href="/">tools.carl.fyi</Link><nav aria-label="Primary navigation"><Link href="/#packages">Packages</Link><a href="https://carl.fyi">carl.fyi ↗</a></nav></header><article className="package-page"><div className="package-heading"><Link href="/#packages">← Packages</Link><div><h1>{item.name}</h1><code>{item.packageName}</code><p>{item.description}</p></div></div><PackageWorkbench packageName={item.packageName} initialParams={initialParams} /></article><footer><span>tools.carl.fyi</span><span>Code for the fiddly bits.</span><span>2026</span></footer></main>;
+}

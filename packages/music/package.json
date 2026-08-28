@@ -1,0 +1,12 @@
+{
+  "name": "@carl.fyi/music",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "files": ["dist", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./matching": { "types": "./dist/matching.d.ts", "import": "./dist/matching.js" }
+  }
+}

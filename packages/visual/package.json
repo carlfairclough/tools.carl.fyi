@@ -1,0 +1,14 @@
+{
+  "name": "@carl.fyi/visual",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "files": ["dist", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./mesh-gradient": { "types": "./dist/mesh-gradient.d.ts", "import": "./dist/mesh-gradient.js" },
+    "./raster": { "types": "./dist/raster.d.ts", "import": "./dist/raster.js" },
+    "./scatter-layout": { "types": "./dist/scatter-layout.d.ts", "import": "./dist/scatter-layout.js" }
+  }
+}

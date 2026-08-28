@@ -1,0 +1,15 @@
+{
+  "name": "@carl.fyi/data",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "files": ["dist", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./arrays": { "types": "./dist/arrays.d.ts", "import": "./dist/arrays.js" },
+    "./csv": { "types": "./dist/csv.d.ts", "import": "./dist/csv.js" },
+    "./encoding": { "types": "./dist/encoding.d.ts", "import": "./dist/encoding.js" },
+    "./json": { "types": "./dist/json.d.ts", "import": "./dist/json.js" }
+  }
+}

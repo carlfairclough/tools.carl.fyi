@@ -1,0 +1,113 @@
+export interface Keyword {
+  key: string;
+  display: string;
+  weight: number;
+}
+
+export interface KeywordMatchAnalysis {
+  score: number;
+  matched: Keyword[];
+  missing: Keyword[];
+  keywords: Keyword[];
+  summary: string;
+}
+
+export interface KeywordMatchOptions {
+  maxKeywords?: number;
+  phraseWeight?: number;
+  extraStopwords?: Iterable<string>;
+}
+
+interface Token {
+  display: string;
+  key: string;
+}
+
+type Candidate = Keyword;
+
+const TOKEN = /[A-Za-z0-9][A-Za-z0-9+#./-]*/g;
+const STOPWORDS = new Set([
+  "a", "about", "all", "also", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by",
+  "can", "could", "do", "does", "for", "from", "had", "has", "have", "having", "help", "in", "including",
+  "is", "it", "its", "may", "more", "must", "need", "new", "not", "of", "on", "or", "our", "per", "plus",
+  "that", "the", "their", "they", "this", "to", "use", "used", "using", "was", "we", "well", "were", "what",
+  "when", "where", "which", "who", "will", "with", "would", "you", "your",
+]);
+
+export function tokenizeForMatching(text: string): Token[] {
+  return (text.match(TOKEN) ?? []).flatMap((raw) => {
+    const display = raw.replace(/[./-]+$/, "");
+    return display ? [{ display, key: display.toLowerCase() }] : [];
+  });
+}
+
+export function extractKeywords(referenceText: string, options: KeywordMatchOptions = {}): Keyword[] {
+  const maxKeywords = Math.max(1, Math.round(options.maxKeywords ?? 25));
+  const phraseWeight = Math.max(1, options.phraseWeight ?? 2);
+  const stopwords = new Set(STOPWORDS);
+  for (const word of options.extraStopwords ?? []) stopwords.add(word.toLowerCase());
+  const tokens = tokenizeForMatching(referenceText);
+  const words = new Map<string, Candidate>();
+  const phrases = new Map<string, Candidate>();
+  const content = (token: Token) => token.key.length >= 2 && !stopwords.has(token.key) && !/^\d+$/.test(token.key);
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!content(token)) continue;
+    const word = words.get(token.key);
+    if (word) word.weight += 1;
+    else words.set(token.key, { key: token.key, display: token.display, weight: 1 });
+
+    const next = tokens[index + 1];
+    if (next && content(next) && next.key !== token.key) {
+      const key = `${token.key} ${next.key}`;
+      const phrase = phrases.get(key);
+      if (phrase) phrase.weight += 1;
+      else phrases.set(key, { key, display: `${token.display} ${next.display}`, weight: 1 });
+    }
+  }
+
+  const recurringPhrases = [...phrases.values()].filter((item) => item.weight >= 2);
+  const coveredWords = new Set(recurringPhrases.flatMap((item) => item.key.split(" ")));
+  return [
+    ...recurringPhrases.map((item) => ({ ...item, weight: item.weight * phraseWeight })),
+    ...[...words.values()].filter((item) => !coveredWords.has(item.key)),
+  ]
+    .sort((left, right) => right.weight - left.weight || left.key.localeCompare(right.key))
+    .slice(0, maxKeywords);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function analyzeKeywordMatch(
+  referenceText: string,
+  comparisonText: string,
+  options: KeywordMatchOptions = {},
+): KeywordMatchAnalysis {
+  const keywords = extractKeywords(referenceText, options);
+  const comparisonTokens = tokenizeForMatching(comparisonText).map((token) => token.key);
+  const tokenSet = new Set(comparisonTokens);
+  const joined = ` ${comparisonTokens.join(" ")} `;
+  const matched: Keyword[] = [];
+  const missing: Keyword[] = [];
+
+  for (const keyword of keywords) {
+    const present = keyword.key.includes(" ")
+      ? new RegExp(` ${escapeRegExp(keyword.key)} `).test(joined)
+      : tokenSet.has(keyword.key);
+    (present ? matched : missing).push(keyword);
+  }
+
+  const score = keywords.length === 0 ? 100 : Math.round((matched.length / keywords.length) * 100);
+  const named = missing.slice(0, 5).map((keyword) => keyword.display);
+  const overflow = Math.max(0, missing.length - named.length);
+  const summary = keywords.length === 0
+    ? "No distinct keywords found in the reference text."
+    : missing.length === 0
+      ? `${score}% keyword match — all ${keywords.length} key terms appear in the comparison text.`
+      : `${score}% keyword match — missing ${missing.length} of ${keywords.length}: ${named.join(", ")}${overflow ? ` +${overflow} more` : ""}.`;
+
+  return { score, matched, missing, keywords, summary };
+}

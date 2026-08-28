@@ -1,0 +1,13 @@
+{
+  "name": "@carl.fyi/format",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "files": ["dist", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./dates": { "types": "./dist/dates.d.ts", "import": "./dist/dates.js" },
+    "./format": { "types": "./dist/format.d.ts", "import": "./dist/format.js" }
+  }
+}
