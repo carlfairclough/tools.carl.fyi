@@ -52,6 +52,8 @@ npm install
 npm run dev
 ```
 
+PostHog analytics and privacy-masked session recordings are optional. To enable them, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` for your PostHog region. If either value is missing, analytics stays disabled and the site runs normally.
+
 ## Documentation standard
 
 Every interactive catalogue item follows the shared [tool completion rules](docs/tool-completion-rules.md): representative controls, a visible result or safe preview, a complete TypeScript example, TSDoc-style API documentation, and the package install/import strip.

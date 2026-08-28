@@ -58,6 +58,7 @@ import {
 } from "./tools";
 import { CopyButton, ToolCompletion, documentationSnippet, packageImportSnippet } from "./tools/shared";
 import { replaceUrlParams } from "./url-params";
+import { capturePackageLinkCopied } from "./analytics";
 
 type ToolId =
   | "ethereum"
@@ -553,7 +554,17 @@ function PackageStrip({ tool }: { tool: (typeof tools)[number] }) {
         <span>import</span>
         <code>{snippet}</code>
       </div>
-      <CopyButton value={snippet} label="Copy import" />
+      <CopyButton
+        value={snippet}
+        label="Copy import"
+        onCopy={() =>
+          capturePackageLinkCopied({
+            packageName: tool.packageName,
+            copyType: "import_statement",
+            toolId: tool.id,
+          })
+        }
+      />
     </div>
   );
 }
@@ -800,11 +811,7 @@ export function PackageWorkbench({
                 aria-hidden={!isOpen}
                 inert={!isOpen}
                 onTransitionEnd={(event) => {
-                  if (
-                    event.currentTarget !== event.target ||
-                    event.propertyName !== "grid-template-rows" ||
-                    isOpen
-                  ) {
+                  if (event.currentTarget !== event.target || event.propertyName !== "grid-template-rows" || isOpen) {
                     return;
                   }
 

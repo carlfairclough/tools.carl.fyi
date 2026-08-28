@@ -11,6 +11,7 @@ import {
 } from "../generated/tool-documentation";
 import type { ToolDocumentation } from "../tool-documentation";
 import { TypeScriptCode } from "../typescript-code";
+import { capturePackageLinkCopied } from "../analytics";
 
 export function documentationSnippet(kind: string, documentation: ToolDocumentation) {
   const imports = documentation.functions.map(({ name }) => name).join(", ");
@@ -26,15 +27,18 @@ export function CopyButton({
   value,
   label = "Copy result",
   ariaLabel,
+  onCopy,
 }: {
   value: string;
   label?: string;
   ariaLabel?: string;
+  onCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    if (!value) return;
-    await navigator.clipboard?.writeText(value);
+    if (!value || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(value);
+    onCopy?.();
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1400);
   }
@@ -50,7 +54,12 @@ export function PackageInstallChip({ packageName }: { packageName: string }) {
   return (
     <div className="package-install-chip">
       <code>{command}</code>
-      <CopyButton value={command} label="Copy" ariaLabel={`Copy install command for ${packageName}`} />
+      <CopyButton
+        value={command}
+        label="Copy"
+        ariaLabel={`Copy install command for ${packageName}`}
+        onCopy={() => capturePackageLinkCopied({ packageName, copyType: "install_command" })}
+      />
     </div>
   );
 }
