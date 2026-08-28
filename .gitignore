@@ -37,6 +37,5 @@ yarn-error.log*
 /dist/
 /packages/*/dist/
 *.tsbuildinfo
-/.wrangler/
 /outputs/
 /work/

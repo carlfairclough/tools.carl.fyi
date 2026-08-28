@@ -1,13 +1,57 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = fileURLToPath(new URL("..", import.meta.url));
+const nextBin = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
+let app;
+let appOutput = "";
+let origin;
+
+async function availablePort() {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close((error) => error ? reject(error) : resolve(address.port));
+    });
+  });
+}
+
+before(async () => {
+  const port = await availablePort();
+  origin = `http://127.0.0.1:${port}`;
+  app = spawn(process.execPath, [nextBin, "start", "-H", "127.0.0.1", "-p", String(port)], {
+    cwd: projectRoot,
+    env: { ...process.env, NODE_ENV: "production" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  app.stdout.on("data", (chunk) => { appOutput += chunk; });
+  app.stderr.on("data", (chunk) => { appOutput += chunk; });
+
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (app.exitCode !== null) throw new Error(`Next.js exited before becoming ready.\n${appOutput}`);
+    try {
+      const response = await fetch(origin);
+      await response.body?.cancel();
+      return;
+    } catch {
+      await delay(50);
+    }
+  }
+  throw new Error(`Next.js did not become ready.\n${appOutput}`);
+});
+
+after(() => {
+  if (app?.exitCode === null) app.kill("SIGTERM");
+});
 
 async function render(pathname = "/") {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-  return worker.fetch(new Request(`http://localhost${pathname}`, { headers: { accept: "text/html" } }), {
-    ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
-  }, { waitUntil() {}, passThroughOnException() {} });
+  return fetch(new URL(pathname, origin), { headers: { accept: "text/html" } });
 }
 
 test("server-renders the tools catalogue", async () => {

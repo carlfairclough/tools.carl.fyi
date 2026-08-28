@@ -65,7 +65,7 @@ Every interactive catalogue item follows the shared [tool completion rules](docs
 npm test
 ```
 
-This runs the package-level behaviour tests, emits ESM JavaScript and TypeScript declarations for all twelve npm packages, builds the Cloudflare-compatible site, and checks the rendered HTML.
+This runs the package-level behaviour tests, builds the Vercel-compatible site, and checks the rendered HTML. Run `npm run build` for ESM JavaScript and TypeScript declarations for all twelve npm packages, `npm run build:site` for the website, or `npm run build:all` for both.
 
 ## Package output
 
