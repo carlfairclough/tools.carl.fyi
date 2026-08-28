@@ -1278,10 +1278,12 @@ output {
 }
 .package-index {
   grid-column: span 1;
+  align-self: baseline;
   color: var(--muted);
 }
 .package-identity {
   grid-column: span 3;
+  align-self: baseline;
 }
 .package-row h3 {
   margin: 0 0 0.35rem;
@@ -1322,13 +1324,21 @@ output {
 }
 .package-row .arrow {
   grid-column: span 1;
+  width: 1.25rem;
+  height: 1.25rem;
   justify-self: end;
   color: var(--muted);
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 @media (hover: hover) {
   .package-row:hover h3,
   .package-row:hover .arrow {
     color: var(--accent);
+  }
+  .package-row:hover .arrow {
+    transform: translateX(0.2rem);
   }
 }
 .package-page {
@@ -1696,7 +1706,8 @@ footer {
   }
   .tool-accordion-trigger,
   .tool-accordion-icon,
-  .tool-accordion-panel {
+  .tool-accordion-panel,
+  .package-row .arrow {
     transition: none;
   }
 }

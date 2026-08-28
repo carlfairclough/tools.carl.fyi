@@ -23,7 +23,7 @@
     "build:web3": "tsc -p packages/web3/tsconfig.json",
     "build:packages": "npm run build:data && npm run build:text && npm run build:format && npm run build:runtime && npm run build:web && npm run build:visual && npm run build:music && npm run build:react && npm run build:web3",
     "build": "npm run build:packages",
-    "build:site": "npm run docs:generate && next build",
+    "build:site": "npm run build:visual && npm run docs:generate && next build",
     "build:all": "npm run build && npm run build:site",
     "start": "next start",
     "test:packages": "node --test --experimental-strip-types packages/*/test/*.test.ts",

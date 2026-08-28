@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLinkIcon, GitHubIcon } from "./link-icons";
+import { ArrowRightIcon, ExternalLinkIcon, GitHubIcon } from "./link-icons";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { scatterImageLayout } from "../packages/visual/src/index";
 import {
@@ -883,9 +883,7 @@ export default function Home() {
                     ))}
                   </ul>
                 </div>
-                <span className="arrow" aria-hidden="true">
-                  ↗
-                </span>
+                <ArrowRightIcon className="arrow" />
               </Link>
             );
           })}
