@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTerminalIcon, rectanglesOverlap, scatterImageLayout, seededMeshGradient } from "../src/index.ts";
+import { rectanglesOverlap, scatterImageLayout, seededMeshGradient } from "../src/index.ts";
 
 test("mesh gradients are deterministic and return inspectable stops", () => {
   const first = seededMeshGradient("carl.fyi", { stops: 5 });
@@ -38,12 +38,4 @@ test("scatter layout respects exclusion rectangles", () => {
   });
   assert.equal(result.placements.length, 1);
   assert.equal(rectanglesOverlap(result.placements[0], avoid, 8), false);
-});
-
-test("dependency-free raster generation emits a valid deterministic PNG", () => {
-  const first = createTerminalIcon({ size: 32, accent: "#ff3366" });
-  const second = createTerminalIcon({ size: 32, accent: "#ff3366" });
-  assert.deepEqual(first.png, second.png);
-  assert.deepEqual([...first.png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-  assert.equal(first.rgba.length, 32 * 32 * 4);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createTypography, generateTypographySource, resolveTypographyStep } from "../src/index.ts";
+import { createTypography, generateTypographySource, ImageScatter, resolveTypographyStep } from "../src/index.ts";
 
 test("resolves CSS colours and utility colour classes", () => {
   assert.deepEqual(resolveTypographyStep({ size: 48, weight: 700, italic: true, color: "#172033" }), {
@@ -32,4 +32,21 @@ test("generates an exportable design-system module", () => {
   assert.match(source, /createTypography/);
   assert.match(source, /export const \{ Typography, H1, P \}/);
   assert.match(source, /"size": 48/);
+});
+
+test("renders Visual scatter placements with package-owned structural styles", () => {
+  const html = renderToStaticMarkup(createElement(ImageScatter, {
+    placements: [{ id: "cover", x: 100, y: 50, width: 200, height: 100, scale: 0.5 }],
+    bounds: { width: 800, height: 400 },
+    draggable: true,
+    renderItem: ({ id }) => id,
+  }));
+
+  assert.match(html, /class="scatter-preview"/);
+  assert.match(html, /style="position:relative;overflow:hidden;aspect-ratio:800 \/ 400"/);
+  assert.match(html, /class="scatter-item"/);
+  assert.match(html, /role="button"/);
+  assert.match(html, /left:12\.5%/);
+  assert.match(html, /top:12\.5%/);
+  assert.match(html, />cover<\/div>/);
 });

@@ -9,7 +9,6 @@
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./http": { "types": "./dist/http.d.ts", "import": "./dist/http.js" },
     "./identifiers": { "types": "./dist/identifiers.d.ts", "import": "./dist/identifiers.js" },
-    "./music-identifiers": { "types": "./dist/music-identifiers.d.ts", "import": "./dist/music-identifiers.js" },
     "./url": { "types": "./dist/url.d.ts", "import": "./dist/url.js" }
   }
 }

@@ -68,5 +68,3 @@ export function compileTokens(tree: TokenTree, options: {
 } = {}) {
   return { flat: flattenTokens(tree, options.prefix), css: tokensToCss(tree, options), dtcg: tokensToDtcg(tree) };
 }
-
-export * from "./theme.ts";

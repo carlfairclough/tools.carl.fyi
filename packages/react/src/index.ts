@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
+export * from "./image-scatter.ts";
+
 export type TypographyStep = {
   /** CSS font size or numeric pixel size. */
   size: number | string;
@@ -117,7 +119,7 @@ export function createTypography(steps: TypographySteps) {
  *   p: { size: 16, weight: 400 },
  * });
  */
-export function generateTypographySource(steps: TypographySteps, packageName = "@carl.fyi/typography") {
+export function generateTypographySource(steps: TypographySteps, packageName = "@carl.fyi/react") {
   const exports = Object.keys(steps)
     .map((step) => componentForStep[step as keyof typeof componentForStep])
     .filter((name): name is (typeof componentForStep)[keyof typeof componentForStep] => Boolean(name));

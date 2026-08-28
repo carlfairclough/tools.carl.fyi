@@ -1,6 +1,6 @@
 # tools.carl.fyi
 
-Forty-one focused browser tools backed by the same implementations prepared for the `@carl.fyi` npm scope. Nothing is published automatically.
+Thirty-eight focused browser tools backed by the same implementations prepared for the `@carl.fyi` npm scope. Nothing is published automatically.
 
 ## Included tools
 
@@ -9,9 +9,8 @@ Forty-one focused browser tools backed by the same implementations prepared for 
 | Ethereum address formatter | `@carl.fyi/web3` | `ethereumAddress` / `truncateEthereumAddress` |
 | Seeded mesh gradient | `@carl.fyi/visual` | `seededMeshGradient` |
 | Deterministic image scatter | `@carl.fyi/visual` | `scatterImageLayout` |
-| Music identifier resolver | `@carl.fyi/web` | `parseMusicIdentifier` |
-| Album match scorer | `@carl.fyi/music` | `scoreReleaseCandidate` |
-| Keyword matcher | `@carl.fyi/keywords` | `analyzeKeywordMatch` |
+| Music identifier resolver | `@carl.fyi/music` | `parseMusicIdentifier` |
+| Keyword coverage | `@carl.fyi/text` | `analyzeKeywordCoverage` |
 | JSON extractor | `@carl.fyi/data` | `extractJsonFromText` |
 | HTML-to-text cleaner | `@carl.fyi/text` | `htmlToText` |
 | Markdown-to-text cleaner | `@carl.fyi/text` | `markdownToText` |
@@ -36,17 +35,15 @@ Forty-one focused browser tools backed by the same implementations prepared for 
 | Markdown note-link rewriter | `@carl.fyi/text` | `findMarkdownNoteLinks` / `renameMarkdownNoteLinks` |
 | Safe rich-text renderer | `@carl.fyi/text` | `richTextToHtml` |
 | SHA-256 and async cache | `@carl.fyi/runtime` | `sha256Hex` / `createCachedAsyncFunction` |
-| Design-token compiler | `@carl.fyi/tokens` | `compileTokens` |
-| Dependency-free PNG icon generator | `@carl.fyi/visual` | `createTerminalIcon` / `encodePngRgba` |
-| AI token and cost estimator | `@carl.fyi/ai` | `estimateTokens` / `estimateModelCost` |
-| Related-content ranking | `@carl.fyi/keywords` | `rankRelatedContent` |
+| Design-token compiler | `@carl.fyi/visual` | `compileTokens` |
+| Related-content ranking | `@carl.fyi/text` | `rankRelatedContent` |
 | IPFS gateway URL converter | `@carl.fyi/web3` | `ipfsToGatewayUrl` |
 | Email and mention extraction | `@carl.fyi/text` | `isLikelyEmail` / `extractMentions` |
 | CSV encoder | `@carl.fyi/data` | `toCsv` / `csvCell` |
-| Theme resolver | `@carl.fyi/tokens` | `resolveTheme` |
+| Theme resolver | `@carl.fyi/visual` | `resolveTheme` |
 | Secure random code generator | `@carl.fyi/runtime` | `randomCode` / `randomString` |
 | Date-prefix and date-range formatter | `@carl.fyi/format` | `dateFromPrefixedPath` / `formatDateRange` |
-| Typography system generator | `@carl.fyi/typography` | `createTypography` / `H1` / `H2` / `P` |
+| Typography system generator | `@carl.fyi/react` | `createTypography` / `H1` / `H2` / `P` |
 
 ## Local development
 
@@ -59,6 +56,8 @@ npm run dev
 
 Every interactive catalogue item follows the shared [tool completion rules](docs/tool-completion-rules.md): representative controls, a visible result or safe preview, a complete TypeScript example, TSDoc-style API documentation, and the package install/import strip.
 
+The nine public package boundaries and the rules for placing new tools are documented in [package architecture](docs/package-architecture.md).
+
 API reference content is compiled from package source TSDoc by `npm run docs:generate`. The development and site-build commands run this automatically; generated application files are ignored.
 
 ## Verification
@@ -67,7 +66,7 @@ API reference content is compiled from package source TSDoc by `npm run docs:gen
 npm test
 ```
 
-This runs the package-level behaviour tests, builds the Vercel-compatible site, and checks the rendered HTML. Run `npm run build` for ESM JavaScript and TypeScript declarations for all twelve npm packages, `npm run build:site` for the website, or `npm run build:all` for both.
+This runs the package-level behaviour tests, builds the Vercel-compatible site, and checks the rendered HTML. Run `npm run build` for ESM JavaScript and TypeScript declarations for all nine npm packages, `npm run build:site` for the website, or `npm run build:all` for both.
 
 ## Package output
 

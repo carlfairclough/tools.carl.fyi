@@ -67,14 +67,24 @@ test("server-renders the tools catalogue", async () => {
   assert.doesNotMatch(html, /<h2[^>]*>Four packages\.<\/h2>/);
   assert.doesNotMatch(html, /Each package has its own tools/);
   assert.match(html, /href="\/packages\/visual"/);
-  assert.match(html, /href="\/packages\/typography"/);
+  assert.doesNotMatch(html, /href="\/packages\/(?:keywords|tokens|typography)"/);
   assert.match(html, /class="package-list"/);
   assert.match(html, /class="package-row"/);
+  assert.equal((html.match(/class="package-row"/g) ?? []).length, 9);
   assert.match(html, /aria-label="Web tools"/);
   assert.match(html, /<li>Music identifier<\/li>/);
   assert.match(html, /<li>URL normaliser<\/li>/);
+  assert.match(html, /Keyword coverage/);
+  assert.doesNotMatch(html, /Keyword matcher|Album matcher|PNG icon/);
   assert.doesNotMatch(html, /SkeletonPreview|react-loading-skeleton/i);
 });
+
+for (const retiredSlug of ["keywords", "tokens", "typography", "ai"]) {
+  test(`does not expose the retired ${retiredSlug} package route`, async () => {
+    const response = await render(`/packages/${retiredSlug}`);
+    assert.equal(response.status, 404);
+  });
+}
 
 test("restores the Safe files tool parameters from the URL", async () => {
   const response = await render("/packages/text?tool=files&fileName=meeting%20notes%2F&path=notes%2F&allowHidden=true");
@@ -166,6 +176,8 @@ test("renders every Text item with the shared completion contract in order", asy
     "markdown-links": "Rewritten ·",
     "rich-text": "Safe preview",
     contact: "Likely email",
+    keywords: "% coverage",
+    relevance: "Building design tokens",
   };
 
   for (const [tool, resultLabel] of Object.entries(resultLabels)) {
@@ -202,7 +214,6 @@ test("renders every remaining package item with the shared completion contract i
       random: "Readable alphabet",
     },
     web: {
-      "music-id": "Call and return value",
       url: "Host label",
       pagination: "Parsed query",
       uuid: "Valid UUID",
@@ -210,14 +221,12 @@ test("renders every remaining package item with the shared completion contract i
     visual: {
       mesh: "background-color",
       scatter: "placed ·",
-      raster: "Generated terminal icon",
+      tokens: "CSS variables",
+      theme: "Resolved theme",
     },
-    music: { "album-match": "% match" },
-    keywords: { keywords: "% match", relevance: "Building design tokens" },
-    tokens: { tokens: "CSS variables", theme: "Resolved theme" },
-    ai: { "ai-cost": "input tokens" },
+    music: { "music-id": "Call and return value" },
+    react: { typography: "Live component preview" },
     web3: { ethereum: "Truncated", ipfs: "Gateway URL" },
-    typography: { typography: "Live component preview" },
   };
 
   for (const [packageSlug, items] of Object.entries(packageItems)) {
@@ -251,14 +260,11 @@ for (const [slug, title, tool] of [
   ["text", "Text", "HTML to text"],
   ["format", "Format", "Compact number"],
   ["runtime", "Runtime", "Debounce"],
-  ["web", "Web", "Music identifier"],
-  ["visual", "Visual", "Image scatter"],
-  ["music", "Music", "Album matcher"],
-  ["keywords", "Keywords", "Keyword matcher"],
-  ["tokens", "Tokens", "Design tokens"],
-  ["ai", "AI", "AI cost"],
+  ["web", "Web", "URL normaliser"],
+  ["visual", "Visual", "Design tokens"],
+  ["music", "Music", "Music identifier"],
+  ["react", "React", "Typography system"],
   ["web3", "Web3", "IPFS gateway"],
-  ["typography", "Typography", "Typography system"],
 ]) {
   test(`server-renders the ${slug} package`, async () => {
     const response = await render(`/packages/${slug}`);
@@ -274,13 +280,19 @@ for (const [slug, title, tool] of [
       assert.match(html, /Safe files/);
       assert.match(html, /Git branch/);
       assert.match(html, /Markdown links/);
+      assert.match(html, /Keyword coverage/);
+      assert.match(html, /Related content/);
     }
     if (slug === "runtime") {
       assert.match(html, /Result/);
       assert.match(html, /Content hash/);
     }
-    if (slug === "web") assert.doesNotMatch(html, /class="music-code-preview"/);
-    if (slug === "visual") assert.match(html, /PNG icon/);
+    if (slug === "web") assert.doesNotMatch(html, /Music identifier/);
+    if (slug === "visual") {
+      assert.match(html, /Design tokens/);
+      assert.match(html, /Theme resolver/);
+      assert.doesNotMatch(html, /Typography system/);
+    }
     if (slug === "web3") assert.doesNotMatch(html, /TypeScript Ethereum address usage/);
   });
 }

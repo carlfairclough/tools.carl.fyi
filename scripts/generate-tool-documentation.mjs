@@ -32,7 +32,6 @@ const manifest = {
     random: { source: "random.ts", exports: ["randomCode"] },
   },
   web: {
-    "music-id": { source: "music-identifiers.ts", exports: ["parseMusicIdentifier"] },
     url: { source: "url.ts", exports: ["normalizeHttpUrl", "companyFromUrl"] },
     pagination: { source: "http.ts", exports: ["parsePagination"] },
     uuid: { source: "identifiers.ts", exports: ["isUuid", "normalizeUuid"] },
@@ -40,23 +39,15 @@ const manifest = {
   visual: {
     mesh: { source: "mesh-gradient.ts", exports: ["seededMeshGradient"] },
     scatter: { source: "scatter-layout.ts", exports: ["scatterImageLayout"] },
-    raster: { source: "raster.ts", exports: ["createTerminalIcon", "pngDataUrl"] },
-  },
-  music: { "album-match": { source: "matching.ts", exports: ["scoreReleaseCandidate", "pickBestReleaseMatch"] } },
-  keywords: {
-    keywords: { source: "matching.ts", exports: ["extractKeywords", "analyzeKeywordMatch"] },
-    relevance: { source: "relevance.ts", exports: ["rankRelatedContent"] },
-  },
-  tokens: {
-    tokens: { source: "index.ts", exports: ["compileTokens"] },
+    tokens: { source: "tokens.ts", exports: ["compileTokens"] },
     theme: { source: "theme.ts", exports: ["resolveTheme"] },
   },
-  ai: { "ai-cost": { source: "index.ts", exports: ["estimateTokens", "estimateModelCost"] } },
-  web3: {
-    ethereum: { source: "ethereum.ts", exports: ["ethereumAddress", "buildBlockExplorerUrl"] },
-    ipfs: { source: "ipfs.ts", exports: ["ipfsToGatewayUrl"] },
+  music: {
+    "music-id": { source: "music-identifiers.ts", exports: ["parseMusicIdentifier"] },
   },
-  typography: { typography: { source: "index.ts", exports: ["generateTypographySource"] } },
+  react: {
+    typography: { source: "index.ts", exports: ["generateTypographySource"] },
+  },
   text: {
     html: { source: "text.ts", exports: ["htmlToText"] },
     markdown: { source: "text.ts", exports: ["markdownToText"] },
@@ -67,6 +58,12 @@ const manifest = {
     "markdown-links": { source: "markdown-links.ts", exports: ["renameMarkdownNoteLinks"] },
     "rich-text": { source: "rich-text.ts", exports: ["richTextToHtml"] },
     contact: { source: "contact.ts", exports: ["isLikelyEmail", "extractMentions"] },
+    keywords: { source: "keywords.ts", exports: ["extractKeywords", "analyzeKeywordCoverage"] },
+    relevance: { source: "relevance.ts", exports: ["rankRelatedContent"] },
+  },
+  web3: {
+    ethereum: { source: "ethereum.ts", exports: ["ethereumAddress", "buildBlockExplorerUrl"] },
+    ipfs: { source: "ipfs.ts", exports: ["ipfsToGatewayUrl"] },
   },
 };
 
@@ -228,8 +225,9 @@ function compilePackage(packageSlug, tools) {
     const sourcePath = path.join(projectRoot, `packages/${packageSlug}/src/${entry.source}`);
     const sourceFile = program.getSourceFile(sourcePath);
     if (!sourceFile) throw new Error(`Unable to load ${sourcePath}`);
+    const sourceSlug = entry.source.replace(/\.ts$/, "");
     return [toolId, {
-      module: `@carl.fyi/${packageSlug}/${entry.source.replace(/\.ts$/, "")}`,
+      module: sourceSlug === "index" ? `@carl.fyi/${packageSlug}` : `@carl.fyi/${packageSlug}/${sourceSlug}`,
       functions: entry.exports.map((exportName) => functionDocumentation(sourceFile, exportName)),
     }];
   }));

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { scatterImageLayout, type Rect } from "../packages/visual/src/index";
-import { clearSavedScatterPositions, ImageScatter } from "./image-scatter";
+import { clearSavedScatterPositions, ImageScatter } from "../packages/react/src/index";
 import { useToolUsage } from "./tool-usage";
 
 type AvoidZone = Rect & { key: number };

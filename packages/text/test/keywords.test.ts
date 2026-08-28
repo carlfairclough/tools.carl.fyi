@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeKeywordMatch, extractKeywords, rankRelatedContent, tokenizeForMatching } from "../src/index.ts";
+import { analyzeKeywordCoverage, extractKeywords, rankRelatedContent, tokenizeForCoverage } from "../src/index.ts";
 
 test("keyword tokenisation preserves technical terms", () => {
   assert.deepEqual(
-    tokenizeForMatching("C++, C#, Node.js and CI/CD").map((token) => token.key),
+    tokenizeForCoverage("C++, C#, Node.js and CI/CD").map((token) => token.key),
     ["c++", "c#", "node.js", "and", "ci/cd"],
   );
 });
@@ -17,15 +17,15 @@ test("keyword extraction promotes recurring phrases", () => {
   assert.ok(keywords.some((keyword) => keyword.key === "python"));
 });
 
-test("keyword matching returns matched, missing, and a deterministic score", () => {
-  const result = analyzeKeywordMatch(
+test("keyword coverage returns covered, missing, and a deterministic percentage", () => {
+  const result = analyzeKeywordCoverage(
     "We need Python, Kubernetes, and distributed systems. Python services run on Kubernetes.",
     "Built Python services and distributed systems.",
   );
-  assert.ok(result.matched.some((keyword) => keyword.key === "python"));
+  assert.ok(result.covered.some((keyword) => keyword.key === "python"));
   assert.ok(result.missing.some((keyword) => keyword.key === "kubernetes"));
-  assert.ok(result.score > 0 && result.score < 100);
-  assert.match(result.summary, /keyword match/);
+  assert.ok(result.coveragePercent > 0 && result.coveragePercent < 100);
+  assert.match(result.summary, /keyword coverage/);
 });
 
 test("relevance ranking exposes scores and matched evidence", () => {

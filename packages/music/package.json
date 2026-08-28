@@ -7,6 +7,6 @@
   "files": ["dist", "LICENSE"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./matching": { "types": "./dist/matching.d.ts", "import": "./dist/matching.js" }
+    "./music-identifiers": { "types": "./dist/music-identifiers.d.ts", "import": "./dist/music-identifiers.js" }
   }
 }

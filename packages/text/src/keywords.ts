@@ -4,15 +4,15 @@ export interface Keyword {
   weight: number;
 }
 
-export interface KeywordMatchAnalysis {
-  score: number;
-  matched: Keyword[];
+export interface KeywordCoverageAnalysis {
+  coveragePercent: number;
+  covered: Keyword[];
   missing: Keyword[];
   keywords: Keyword[];
   summary: string;
 }
 
-export interface KeywordMatchOptions {
+export interface KeywordCoverageOptions {
   /** Maximum number of terms and phrases to retain. @defaultValue `25` */
   maxKeywords?: number;
   /** Multiplier applied to recurring two-word phrases. @defaultValue `2` */
@@ -37,7 +37,7 @@ const STOPWORDS = new Set([
   "when", "where", "which", "who", "will", "with", "would", "you", "your",
 ]);
 
-export function tokenizeForMatching(text: string): Token[] {
+export function tokenizeForCoverage(text: string): Token[] {
   return (text.match(TOKEN) ?? []).flatMap((raw) => {
     const display = raw.replace(/[./-]+$/, "");
     return display ? [{ display, key: display.toLowerCase() }] : [];
@@ -45,19 +45,19 @@ export function tokenizeForMatching(text: string): Token[] {
 }
 
 /** Extract weighted keywords and recurring phrases from reference text.
- * @remarks Matching is case-insensitive, common stopwords and standalone numbers are removed, and recurring phrases replace their component words.
+ * @remarks Comparison is case-insensitive, common stopwords and standalone numbers are removed, and recurring phrases replace their component words.
  * @param referenceText - Source text from which keywords are derived.
  * @param options - Result limit, phrase weighting, and extra stopwords.
  * @returns Keywords sorted by descending weight and then alphabetically.
  * @example
  * const keywords = extractKeywords("Design tokens make design systems consistent.", { maxKeywords: 10 });
  */
-export function extractKeywords(referenceText: string, options: KeywordMatchOptions = {}): Keyword[] {
+export function extractKeywords(referenceText: string, options: KeywordCoverageOptions = {}): Keyword[] {
   const maxKeywords = Math.max(1, Math.round(options.maxKeywords ?? 25));
   const phraseWeight = Math.max(1, options.phraseWeight ?? 2);
   const stopwords = new Set(STOPWORDS);
   for (const word of options.extraStopwords ?? []) stopwords.add(word.toLowerCase());
-  const tokens = tokenizeForMatching(referenceText);
+  const tokens = tokenizeForCoverage(referenceText);
   const words = new Map<string, Candidate>();
   const phrases = new Map<string, Candidate>();
   const content = (token: Token) => token.key.length >= 2 && !stopwords.has(token.key) && !/^\d+$/.test(token.key);
@@ -93,44 +93,44 @@ function escapeRegExp(value: string): string {
 }
 
 /** Measure how many extracted reference keywords appear in comparison text.
- * @remarks Phrases require adjacent tokens while single words use exact token matching. An empty keyword set scores 100.
+ * @remarks Phrases require adjacent tokens while single words require exact token coverage. An empty keyword set reports 100% coverage.
  * @param referenceText - Text that defines the important terms.
  * @param comparisonText - Text checked for keyword coverage.
  * @param options - Extraction limit, phrase weighting, and extra stopwords.
- * @returns Score, matched and missing keywords, the full keyword set, and a readable summary.
+ * @returns Coverage percentage, covered and missing keywords, the full keyword set, and a readable summary.
  * @example
- * const analysis = analyzeKeywordMatch(
+ * const analysis = analyzeKeywordCoverage(
  *   "Design tokens support consistent interfaces.",
  *   "Use design tokens across the interface.",
  * );
  */
-export function analyzeKeywordMatch(
+export function analyzeKeywordCoverage(
   referenceText: string,
   comparisonText: string,
-  options: KeywordMatchOptions = {},
-): KeywordMatchAnalysis {
+  options: KeywordCoverageOptions = {},
+): KeywordCoverageAnalysis {
   const keywords = extractKeywords(referenceText, options);
-  const comparisonTokens = tokenizeForMatching(comparisonText).map((token) => token.key);
+  const comparisonTokens = tokenizeForCoverage(comparisonText).map((token) => token.key);
   const tokenSet = new Set(comparisonTokens);
   const joined = ` ${comparisonTokens.join(" ")} `;
-  const matched: Keyword[] = [];
+  const covered: Keyword[] = [];
   const missing: Keyword[] = [];
 
   for (const keyword of keywords) {
     const present = keyword.key.includes(" ")
       ? new RegExp(` ${escapeRegExp(keyword.key)} `).test(joined)
       : tokenSet.has(keyword.key);
-    (present ? matched : missing).push(keyword);
+    (present ? covered : missing).push(keyword);
   }
 
-  const score = keywords.length === 0 ? 100 : Math.round((matched.length / keywords.length) * 100);
+  const coveragePercent = keywords.length === 0 ? 100 : Math.round((covered.length / keywords.length) * 100);
   const named = missing.slice(0, 5).map((keyword) => keyword.display);
   const overflow = Math.max(0, missing.length - named.length);
   const summary = keywords.length === 0
     ? "No distinct keywords found in the reference text."
     : missing.length === 0
-      ? `${score}% keyword match — all ${keywords.length} key terms appear in the comparison text.`
-      : `${score}% keyword match — missing ${missing.length} of ${keywords.length}: ${named.join(", ")}${overflow ? ` +${overflow} more` : ""}.`;
+      ? `${coveragePercent}% keyword coverage — all ${keywords.length} key terms appear in the comparison text.`
+      : `${coveragePercent}% keyword coverage — missing ${missing.length} of ${keywords.length}: ${named.join(", ")}${overflow ? ` +${overflow} more` : ""}.`;
 
-  return { score, matched, missing, keywords, summary };
+  return { coveragePercent, covered, missing, keywords, summary };
 }

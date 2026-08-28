@@ -1,33 +1,52 @@
 "use client";
 
+/* eslint-disable react-hooks/refs -- Node's native TypeScript runner requires createElement instead of JSX; these refs are only passed to React or read inside event handlers. */
+
 import {
+  createElement,
   useCallback,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactElement,
   type ReactNode,
 } from "react";
-import type { ScatterPlacement, Size } from "../packages/visual/src/index";
+import type { ScatterPlacement, Size } from "@carl.fyi/visual/scatter-layout";
 
+/** A user-defined position for one scatter item, measured in layout units. */
 export interface SavedScatterPosition {
   x: number;
   y: number;
 }
 
+/** User-defined scatter positions keyed by placement identifier. */
 export type SavedScatterPositions = Record<string, SavedScatterPosition>;
 
+/** Props for an interactive rendering of a Visual scatter layout. */
 export interface ImageScatterProps {
+  /** Placements produced by `scatterImageLayout`. */
   placements: readonly ScatterPlacement[];
+  /** The layout bounds used to produce the placements. */
   bounds: Size;
+  /** Whether pointer and keyboard repositioning is enabled. @defaultValue `false` */
   draggable?: boolean;
+  /** Optional local-storage key used to persist position overrides. */
   storageKey?: string;
+  /** Class applied to the scatter container. @defaultValue `"scatter-preview"` */
   className?: string;
+  /** Inline styles applied to the scatter container. */
+  style?: CSSProperties;
+  /** Content rendered underneath the scatter items, such as exclusion zones. */
   children?: ReactNode;
+  /** Class applied to every scatter item. @defaultValue `"scatter-item"` */
   itemClassName?: string;
+  /** Return additional inline styles for a scatter item. */
   getItemStyle?: (placement: ScatterPlacement, index: number) => CSSProperties;
+  /** Render the contents of a scatter item. */
   renderItem?: (placement: ScatterPlacement, index: number) => ReactNode;
+  /** Called whenever a pointer or keyboard interaction saves a position. */
   onPositionsSave?: (positions: SavedScatterPositions) => void;
 }
 
@@ -82,7 +101,9 @@ function writePositions(storageKey: string, positions: SavedScatterPositions) {
   positionListeners.get(storageKey)?.forEach((listener) => listener());
 }
 
-/** Remove all saved drag overrides for a scatter instance. */
+/** Remove all persisted drag overrides for an `ImageScatter` instance.
+ * @param storageKey - The same local-storage key passed to `ImageScatter`.
+ */
 export function clearSavedScatterPositions(storageKey: string) {
   if (!storageKey || typeof window === "undefined") return;
   try {
@@ -124,19 +145,27 @@ type ActiveDrag = {
   offsetY: number;
 };
 
-/** Render a scatter layout with optional pointer/keyboard dragging and saved positions. */
+/** Render placements from `scatterImageLayout` with optional pointer and keyboard repositioning.
+ * @remarks Container and item positioning is supplied inline. Use `style`, `className`, `itemClassName`, and `getItemStyle` for presentation. Position overrides remain in component state unless `storageKey` is provided.
+ * @param props - Scatter placements, their bounds, rendering callbacks, and interaction options.
+ * @returns An interactive scatter container.
+ * @example
+ * const result = scatterImageLayout(items, { width: 800, height: 460 });
+ * return <ImageScatter placements={result.placements} bounds={{ width: 800, height: 460 }} renderItem={({ id }) => <img src={`/images/${id}.jpg`} alt="" />} />;
+ */
 export function ImageScatter({
   placements,
   bounds,
   draggable = false,
   storageKey,
   className = "scatter-preview",
+  style,
   children,
   itemClassName = "scatter-item",
   getItemStyle,
   renderItem,
   onPositionsSave,
-}: ImageScatterProps) {
+}: ImageScatterProps): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const [sessionPositions, setSessionPositions] = useState<SavedScatterPositions>(emptyPositions);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
@@ -231,38 +260,44 @@ export function ImageScatter({
     savePosition(placement.id, next);
   }
 
-  return (
-    <div ref={containerRef} className={className} data-draggable={draggable || undefined}>
-      {children}
-      {placements.map((placement, index) => {
-        const position = resolvedPosition(placement);
-        const isDragging = activeDrag?.id === placement.id;
-        return (
-          <div
-            className={`${itemClassName}${isDragging ? " is-dragging" : ""}`}
-            key={placement.id}
-            role={draggable ? "button" : undefined}
-            tabIndex={draggable ? 0 : undefined}
-            aria-label={draggable ? `Move ${placement.id}` : undefined}
-            title={draggable ? "Drag to move; use arrow keys for precise positioning" : undefined}
-            onKeyDown={(event) => moveWithKeyboard(event, placement)}
-            onPointerDown={(event) => startDrag(event, placement)}
-            onPointerMove={(event) => moveDrag(event, placement)}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            onLostPointerCapture={finishDrag}
-            style={{
-              ...getItemStyle?.(placement, index),
-              left: `${(position.x / bounds.width) * 100}%`,
-              top: `${(position.y / bounds.height) * 100}%`,
-              width: `${(placement.width / bounds.width) * 100}%`,
-              height: `${(placement.height / bounds.height) * 100}%`,
-            }}
-          >
-            {renderItem?.(placement, index)}
-          </div>
-        );
-      })}
-    </div>
+  return createElement(
+    "div",
+    {
+      ref: containerRef,
+      className,
+      "data-draggable": draggable || undefined,
+      style: { position: "relative", overflow: "hidden", aspectRatio: `${bounds.width} / ${bounds.height}`, ...style },
+    },
+    children,
+    placements.map((placement, index) => {
+      const position = resolvedPosition(placement);
+      const isDragging = activeDrag?.id === placement.id;
+      return createElement(
+        "div",
+        {
+          className: `${itemClassName}${isDragging ? " is-dragging" : ""}`,
+          key: placement.id,
+          role: draggable ? "button" : undefined,
+          tabIndex: draggable ? 0 : undefined,
+          "aria-label": draggable ? `Move ${placement.id}` : undefined,
+          title: draggable ? "Drag to move; use arrow keys for precise positioning" : undefined,
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => moveWithKeyboard(event, placement),
+          onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => startDrag(event, placement),
+          onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => moveDrag(event, placement),
+          onPointerUp: finishDrag,
+          onPointerCancel: finishDrag,
+          onLostPointerCapture: finishDrag,
+          style: {
+            ...getItemStyle?.(placement, index),
+            position: "absolute",
+            left: `${(position.x / bounds.width) * 100}%`,
+            top: `${(position.y / bounds.height) * 100}%`,
+            width: `${(placement.width / bounds.width) * 100}%`,
+            height: `${(placement.height / bounds.height) * 100}%`,
+          },
+        },
+        renderItem?.(placement, index),
+      );
+    }),
   );
 }

@@ -4,20 +4,16 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { applySavedOrder, extractJsonFromText, inspectBase64, moveItem, parseJsonFromText, toCsv, type CsvValue } from "../packages/data/src/index";
 import { compactNumber, dateFromPrefixedPath, formatBytes, formatCurrency, formatDateRange, formatDuration, formatTimeAgo, unixSecondsToDate } from "../packages/format/src/index";
-import { analyzeKeywordMatch, rankRelatedContent } from "../packages/keywords/src/index";
-import { pickBestReleaseMatch } from "../packages/music/src/index";
+import { parseMusicIdentifier, type MusicIdentifier, type MusicPlatform } from "../packages/music/src/index";
+import { generateTypographySource, H1 as TypeH1, H2 as TypeH2, P as TypeP, Typography as TypographyProvider, type TypographySteps } from "../packages/react/src/index";
 import { backoffDelay, debounce, fromThrowable, randomCode, sha256Hex, withBackoff } from "../packages/runtime/src/index";
-import { branchSlug, extractMentions, htmlToText, isLikelyEmail, joinPath, markdownToText, renameMarkdownNoteLinks, richTextToHtml, safeRelativePath, sanitizeFileName, slugify, ticketBranchName } from "../packages/text/src/index";
-import { compileTokens, resolveTheme, type ThemePreference, type TokenTree } from "../packages/tokens/src/index";
-import { companyFromUrl, isUuid, normalizeHttpUrl, normalizeUuid, parseMusicIdentifier, parsePagination, type MusicIdentifier, type MusicPlatform } from "../packages/web/src/index";
+import { analyzeKeywordCoverage, branchSlug, extractMentions, htmlToText, isLikelyEmail, joinPath, markdownToText, rankRelatedContent, renameMarkdownNoteLinks, richTextToHtml, safeRelativePath, sanitizeFileName, slugify, ticketBranchName } from "../packages/text/src/index";
+import { companyFromUrl, isUuid, normalizeHttpUrl, normalizeUuid, parsePagination } from "../packages/web/src/index";
 import { buildBlockExplorerUrl, ethereumAddress, ipfsToGatewayUrl, isEthereumAddress } from "../packages/web3/src/index";
-import { createTerminalIcon, pngDataUrl, scatterImageLayout, seededMeshGradient } from "../packages/visual/src/index";
-import { estimateModelCost, estimateTokens } from "../packages/ai/src/index";
-import { generateTypographySource, H1 as TypeH1, H2 as TypeH2, P as TypeP, Typography as TypographyProvider, type TypographySteps } from "../packages/typography/src/index";
+import { compileTokens, resolveTheme, scatterImageLayout, seededMeshGradient, type ThemePreference, type TokenTree } from "../packages/visual/src/index";
 import {
-  aiToolDocumentation, dataToolDocumentation, formatToolDocumentation, keywordsToolDocumentation,
-  musicToolDocumentation, runtimeToolDocumentation, textToolDocumentation, tokensToolDocumentation,
-  typographyToolDocumentation, visualToolDocumentation, web3ToolDocumentation, webToolDocumentation,
+  dataToolDocumentation, formatToolDocumentation, musicToolDocumentation,
+  reactToolDocumentation, runtimeToolDocumentation, textToolDocumentation, visualToolDocumentation, web3ToolDocumentation, webToolDocumentation,
   type DataToolId, type FormatToolId, type TextToolId,
 } from "./generated/tool-documentation";
 import { packages, type PackageName } from "./package-data";
@@ -26,50 +22,47 @@ import type { ToolDocumentation } from "./tool-documentation";
 import { ToolUsageContext, useToolUsage } from "./tool-usage";
 import { TypeScriptCode } from "./typescript-code";
 
-type ToolId = "ethereum" | "mesh" | "scatter" | "music-id" | "album-match" | "keywords" | "json" | "html" | "markdown" | "slug" | "compact" | "currency" | "bytes" | "duration" | "time-ago" | "debounce" | "backoff" | "arrays" | "files" | "result" | "git-branch" | "url" | "pagination" | "uuid" | "timestamp" | "base64" | "markdown-path" | "markdown-links" | "rich-text" | "hash-cache" | "tokens" | "raster" | "ai-cost" | "relevance" | "ipfs" | "contact" | "csv" | "theme" | "random" | "date-range" | "typography";
+type ToolId = "ethereum" | "mesh" | "scatter" | "music-id" | "keywords" | "json" | "html" | "markdown" | "slug" | "compact" | "currency" | "bytes" | "duration" | "time-ago" | "debounce" | "backoff" | "arrays" | "files" | "result" | "git-branch" | "url" | "pagination" | "uuid" | "timestamp" | "base64" | "markdown-path" | "markdown-links" | "rich-text" | "hash-cache" | "tokens" | "relevance" | "ipfs" | "contact" | "csv" | "theme" | "random" | "date-range" | "typography";
 
 const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTitle: string; description: string; category: string; packageName: string; importName: string }> = [
   { id: "ethereum", number: "01", title: "Ethereum address", shortTitle: "Ethereum\naddress", description: "Validate an address and create a compact, display-safe version.", category: "web3", packageName: "@carl.fyi/web3", importName: "buildBlockExplorerUrl, ethereumAddress" },
   { id: "mesh", number: "02", title: "Mesh gradient", shortTitle: "Mesh\ngradient", description: "Generate repeatable layered colour from any seed.", category: "visual", packageName: "@carl.fyi/visual", importName: "seededMeshGradient" },
   { id: "scatter", number: "03", title: "Image scatter", shortTitle: "Image\nscatter", description: "Compose collision-aware, seeded image layouts.", category: "visual", packageName: "@carl.fyi/visual", importName: "scatterImageLayout" },
-  { id: "music-id", number: "04", title: "Music identifier", shortTitle: "Music\nidentifier", description: "Resolve namespaced music identifiers from provider URLs and URIs.", category: "web identifiers", packageName: "@carl.fyi/web", importName: "parseMusicIdentifier" },
-  { id: "album-match", number: "05", title: "Album matcher", shortTitle: "Album\nmatcher", description: "Album titles often differ across regions, remasters and editions. Compare releases deterministically by title, artist and year.", category: "music", packageName: "@carl.fyi/music", importName: "pickBestReleaseMatch, scoreReleaseCandidate" },
-  { id: "keywords", number: "06", title: "Keyword matcher", shortTitle: "Keyword\nmatcher", description: "Extract important terms from reference text and measure their coverage in another text.", category: "text analysis", packageName: "@carl.fyi/keywords", importName: "analyzeKeywordMatch, extractKeywords" },
-  { id: "json", number: "07", title: "JSON extractor", shortTitle: "JSON\nextractor", description: "Pull the first complete object or array from messy text.", category: "data", packageName: "@carl.fyi/data", importName: "extractJsonFromText, parseJsonFromText" },
-  { id: "html", number: "08", title: "HTML to text", shortTitle: "HTML\nto text", description: "Remove page chrome and markup while preserving readable structure.", category: "text", packageName: "@carl.fyi/text", importName: "htmlToText" },
-  { id: "markdown", number: "09", title: "Markdown to text", shortTitle: "Markdown\nto text", description: "Remove formatting markers while keeping the words.", category: "text", packageName: "@carl.fyi/text", importName: "markdownToText" },
-  { id: "slug", number: "10", title: "Slugify", shortTitle: "URL\nslugify", description: "Turn a title into a clean, bounded URL slug.", category: "text", packageName: "@carl.fyi/text", importName: "slugify" },
-  { id: "compact", number: "11", title: "Compact number", shortTitle: "Compact\nnumber", description: "Format large values with readable K, M, B and T units.", category: "format", packageName: "@carl.fyi/format", importName: "compactNumber" },
-  { id: "currency", number: "12", title: "Currency", shortTitle: "Currency\nformat", description: "Format ordinary and very small monetary values by locale.", category: "format", packageName: "@carl.fyi/format", importName: "formatCurrency" },
-  { id: "bytes", number: "13", title: "Byte size", shortTitle: "Byte size\nformat", description: "Turn byte counts into decimal or binary display units.", category: "format", packageName: "@carl.fyi/format", importName: "formatBytes" },
-  { id: "duration", number: "14", title: "Duration", shortTitle: "Duration\nformat", description: "Render milliseconds as clock or compact elapsed time.", category: "format", packageName: "@carl.fyi/format", importName: "formatDuration" },
-  { id: "time-ago", number: "15", title: "Relative time", shortTitle: "Relative\ntime", description: "Describe a date relative to an injectable clock and locale.", category: "date", packageName: "@carl.fyi/format", importName: "formatTimeAgo" },
-  { id: "debounce", number: "16", title: "Debounce", shortTitle: "Function\ndebounce", description: "Delay rapid calls with cancel, flush and pending controls.", category: "async", packageName: "@carl.fyi/runtime", importName: "debounce" },
-  { id: "backoff", number: "17", title: "Retry backoff", shortTitle: "Retry\nbackoff", description: "Calculate and run bounded exponential retry schedules.", category: "async", packageName: "@carl.fyi/runtime", importName: "backoffDelay, withBackoff" },
-  { id: "arrays", number: "18", title: "Array order", shortTitle: "Array\norder", description: "Move items immutably and reconcile saved identifier order.", category: "array", packageName: "@carl.fyi/data", importName: "applySavedOrder, moveItem" },
-  { id: "files", number: "19", title: "Safe files", shortTitle: "Safe file\npaths", description: "Sanitise filenames and reject unsafe relative paths.", category: "files", packageName: "@carl.fyi/text", importName: "sanitizeFileName, safeRelativePath" },
-  { id: "result", number: "20", title: "Result", shortTitle: "Typed\nresult", description: "Capture thrown and rejected operations in a serialisable Result.", category: "types", packageName: "@carl.fyi/runtime", importName: "fromThrowable" },
-  { id: "git-branch", number: "21", title: "Git branch", shortTitle: "Git branch\nname", description: "Create safe, bounded branch names from tickets and titles.", category: "git", packageName: "@carl.fyi/text", importName: "ticketBranchName" },
-  { id: "url", number: "22", title: "URL normaliser", shortTitle: "URL\nnormaliser", description: "Validate HTTP links, add a missing scheme and infer a host label.", category: "url", packageName: "@carl.fyi/web", importName: "companyFromUrl, normalizeHttpUrl" },
-  { id: "pagination", number: "23", title: "Pagination", shortTitle: "Query\npagination", description: "Parse bounded page and limit values into a safe offset.", category: "http", packageName: "@carl.fyi/web", importName: "parsePagination" },
-  { id: "uuid", number: "24", title: "UUID", shortTitle: "UUID\nvalidator", description: "Validate UUID structure, version and RFC variant.", category: "identifier", packageName: "@carl.fyi/web", importName: "isUuid, normalizeUuid" },
-  { id: "timestamp", number: "25", title: "Unix timestamp", shortTitle: "Unix\ntimestamp", description: "Convert integer Unix seconds into an exact ISO date.", category: "date", packageName: "@carl.fyi/format", importName: "unixSecondsToDate" },
-  { id: "base64", number: "26", title: "Base64 size", shortTitle: "Base64\nsize", description: "Inspect plain, URL-safe or data-URL Base64 without decoding it.", category: "encoding", packageName: "@carl.fyi/data", importName: "inspectBase64" },
-  { id: "markdown-path", number: "27", title: "Join path", shortTitle: "Join\npath", description: "Join safe paths while preserving an optional protocol prefix.", category: "files", packageName: "@carl.fyi/text", importName: "joinPath" },
-  { id: "markdown-links", number: "28", title: "Markdown links", shortTitle: "Markdown\nlinks", description: "Find and rewrite bare note links without touching code or ordinary links.", category: "markdown", packageName: "@carl.fyi/text", importName: "renameMarkdownNoteLinks" },
-  { id: "rich-text", number: "29", title: "Rich text HTML", shortTitle: "Rich text\nto HTML", description: "Render a small rich-text AST as escaped, link-safe HTML.", category: "html", packageName: "@carl.fyi/text", importName: "richTextToHtml" },
-  { id: "hash-cache", number: "30", title: "Content hash", shortTitle: "Content\nhash", description: "Create browser-safe SHA-256 keys for content-addressed caching.", category: "cache", packageName: "@carl.fyi/runtime", importName: "sha256Hex" },
-  { id: "tokens", number: "31", title: "Design tokens", shortTitle: "Design token\ncompiler", description: "Compile nested tokens and aliases into CSS variables and DTCG JSON.", category: "tokens", packageName: "@carl.fyi/tokens", importName: "compileTokens" },
-  { id: "raster", number: "32", title: "PNG icon", shortTitle: "PNG icon\ngenerator", description: "Generate deterministic RGBA PNG icons without image dependencies.", category: "visual", packageName: "@carl.fyi/visual", importName: "createTerminalIcon, pngDataUrl" },
-  { id: "ai-cost", number: "33", title: "AI cost", shortTitle: "AI token\ncost", description: "Estimate tokens and invocation cost from configurable model rates.", category: "ai", packageName: "@carl.fyi/ai", importName: "estimateModelCost, estimateTokens" },
-  { id: "relevance", number: "34", title: "Related content", shortTitle: "Related content\nranking", description: "Rank content using explainable tag and significant-term overlap.", category: "relevance", packageName: "@carl.fyi/keywords", importName: "rankRelatedContent" },
-  { id: "ipfs", number: "35", title: "IPFS gateway", shortTitle: "IPFS gateway\nURL", description: "Convert validated IPFS URIs into path or subdomain gateway URLs.", category: "web3", packageName: "@carl.fyi/web3", importName: "ipfsToGatewayUrl" },
-  { id: "contact", number: "36", title: "Email and mentions", shortTitle: "Email and\nmentions", description: "Check email-shaped values and extract deduplicated @mentions.", category: "text", packageName: "@carl.fyi/text", importName: "extractMentions" },
-  { id: "csv", number: "37", title: "CSV encoder", shortTitle: "CSV\nencoder", description: "Turn JSON records into correctly escaped, column-stable CSV.", category: "data", packageName: "@carl.fyi/data", importName: "toCsv" },
-  { id: "theme", number: "38", title: "Theme resolver", shortTitle: "Theme\nresolver", description: "Resolve light, dark and system preferences deterministically.", category: "theme", packageName: "@carl.fyi/tokens", importName: "resolveTheme" },
-  { id: "random", number: "39", title: "Random code", shortTitle: "Secure random\ncode", description: "Generate unbiased, readable codes using cryptographic entropy.", category: "random", packageName: "@carl.fyi/runtime", importName: "randomCode" },
-  { id: "date-range", number: "40", title: "Date range", shortTitle: "Date range\nformat", description: "Parse date-prefixed paths and format concise date ranges.", category: "date", packageName: "@carl.fyi/format", importName: "dateFromPrefixedPath, formatDateRange" },
-  { id: "typography", number: "41", title: "Typography system", shortTitle: "Typography\nsystem", description: "Shape a small type scale and export semantic React text components.", category: "design system", packageName: "@carl.fyi/typography", importName: "generateTypographySource" },
+  { id: "music-id", number: "04", title: "Music identifier", shortTitle: "Music\nidentifier", description: "Resolve namespaced music identifiers from provider URLs and URIs.", category: "music identifiers", packageName: "@carl.fyi/music", importName: "parseMusicIdentifier" },
+  { id: "keywords", number: "05", title: "Keyword coverage", shortTitle: "Keyword\ncoverage", description: "Extract important terms from reference text and report which ones another text covers.", category: "text analysis", packageName: "@carl.fyi/text", importName: "analyzeKeywordCoverage, extractKeywords" },
+  { id: "json", number: "06", title: "JSON extractor", shortTitle: "JSON\nextractor", description: "Pull the first complete object or array from messy text.", category: "data", packageName: "@carl.fyi/data", importName: "extractJsonFromText, parseJsonFromText" },
+  { id: "html", number: "07", title: "HTML to text", shortTitle: "HTML\nto text", description: "Remove page chrome and markup while preserving readable structure.", category: "text", packageName: "@carl.fyi/text", importName: "htmlToText" },
+  { id: "markdown", number: "08", title: "Markdown to text", shortTitle: "Markdown\nto text", description: "Remove formatting markers while keeping the words.", category: "text", packageName: "@carl.fyi/text", importName: "markdownToText" },
+  { id: "slug", number: "09", title: "Slugify", shortTitle: "URL\nslugify", description: "Turn a title into a clean, bounded URL slug.", category: "text", packageName: "@carl.fyi/text", importName: "slugify" },
+  { id: "compact", number: "10", title: "Compact number", shortTitle: "Compact\nnumber", description: "Format large values with readable K, M, B and T units.", category: "format", packageName: "@carl.fyi/format", importName: "compactNumber" },
+  { id: "currency", number: "11", title: "Currency", shortTitle: "Currency\nformat", description: "Format ordinary and very small monetary values by locale.", category: "format", packageName: "@carl.fyi/format", importName: "formatCurrency" },
+  { id: "bytes", number: "12", title: "Byte size", shortTitle: "Byte size\nformat", description: "Turn byte counts into decimal or binary display units.", category: "format", packageName: "@carl.fyi/format", importName: "formatBytes" },
+  { id: "duration", number: "13", title: "Duration", shortTitle: "Duration\nformat", description: "Render milliseconds as clock or compact elapsed time.", category: "format", packageName: "@carl.fyi/format", importName: "formatDuration" },
+  { id: "time-ago", number: "14", title: "Relative time", shortTitle: "Relative\ntime", description: "Describe a date relative to an injectable clock and locale.", category: "date", packageName: "@carl.fyi/format", importName: "formatTimeAgo" },
+  { id: "debounce", number: "15", title: "Debounce", shortTitle: "Function\ndebounce", description: "Delay rapid calls with cancel, flush and pending controls.", category: "async", packageName: "@carl.fyi/runtime", importName: "debounce" },
+  { id: "backoff", number: "16", title: "Retry backoff", shortTitle: "Retry\nbackoff", description: "Calculate and run bounded exponential retry schedules.", category: "async", packageName: "@carl.fyi/runtime", importName: "backoffDelay, withBackoff" },
+  { id: "arrays", number: "17", title: "Array order", shortTitle: "Array\norder", description: "Move items immutably and reconcile saved identifier order.", category: "array", packageName: "@carl.fyi/data", importName: "applySavedOrder, moveItem" },
+  { id: "files", number: "18", title: "Safe files", shortTitle: "Safe file\npaths", description: "Sanitise filenames and reject unsafe relative paths.", category: "files", packageName: "@carl.fyi/text", importName: "sanitizeFileName, safeRelativePath" },
+  { id: "result", number: "19", title: "Result", shortTitle: "Typed\nresult", description: "Capture thrown and rejected operations in a serialisable Result.", category: "types", packageName: "@carl.fyi/runtime", importName: "fromThrowable" },
+  { id: "git-branch", number: "20", title: "Git branch", shortTitle: "Git branch\nname", description: "Create safe, bounded branch names from tickets and titles.", category: "git", packageName: "@carl.fyi/text", importName: "ticketBranchName" },
+  { id: "url", number: "21", title: "URL normaliser", shortTitle: "URL\nnormaliser", description: "Validate HTTP links, add a missing scheme and infer a host label.", category: "url", packageName: "@carl.fyi/web", importName: "companyFromUrl, normalizeHttpUrl" },
+  { id: "pagination", number: "22", title: "Pagination", shortTitle: "Query\npagination", description: "Parse bounded page and limit values into a safe offset.", category: "http", packageName: "@carl.fyi/web", importName: "parsePagination" },
+  { id: "uuid", number: "23", title: "UUID", shortTitle: "UUID\nvalidator", description: "Validate UUID structure, version and RFC variant.", category: "identifier", packageName: "@carl.fyi/web", importName: "isUuid, normalizeUuid" },
+  { id: "timestamp", number: "24", title: "Unix timestamp", shortTitle: "Unix\ntimestamp", description: "Convert integer Unix seconds into an exact ISO date.", category: "date", packageName: "@carl.fyi/format", importName: "unixSecondsToDate" },
+  { id: "base64", number: "25", title: "Base64 size", shortTitle: "Base64\nsize", description: "Inspect plain, URL-safe or data-URL Base64 without decoding it.", category: "encoding", packageName: "@carl.fyi/data", importName: "inspectBase64" },
+  { id: "markdown-path", number: "26", title: "Join path", shortTitle: "Join\npath", description: "Join safe paths while preserving an optional protocol prefix.", category: "files", packageName: "@carl.fyi/text", importName: "joinPath" },
+  { id: "markdown-links", number: "27", title: "Markdown links", shortTitle: "Markdown\nlinks", description: "Find and rewrite bare note links without touching code or ordinary links.", category: "markdown", packageName: "@carl.fyi/text", importName: "renameMarkdownNoteLinks" },
+  { id: "rich-text", number: "28", title: "Rich text HTML", shortTitle: "Rich text\nto HTML", description: "Render a small rich-text AST as escaped, link-safe HTML.", category: "html", packageName: "@carl.fyi/text", importName: "richTextToHtml" },
+  { id: "hash-cache", number: "29", title: "Content hash", shortTitle: "Content\nhash", description: "Create browser-safe SHA-256 keys for content-addressed caching.", category: "cache", packageName: "@carl.fyi/runtime", importName: "sha256Hex" },
+  { id: "tokens", number: "30", title: "Design tokens", shortTitle: "Design token\ncompiler", description: "Compile nested tokens and aliases into CSS variables and DTCG JSON.", category: "tokens", packageName: "@carl.fyi/visual", importName: "compileTokens" },
+  { id: "relevance", number: "31", title: "Related content", shortTitle: "Related content\nranking", description: "Rank content using explainable tag and significant-term overlap.", category: "relevance", packageName: "@carl.fyi/text", importName: "rankRelatedContent" },
+  { id: "ipfs", number: "32", title: "IPFS gateway", shortTitle: "IPFS gateway\nURL", description: "Convert validated IPFS URIs into path or subdomain gateway URLs.", category: "web3", packageName: "@carl.fyi/web3", importName: "ipfsToGatewayUrl" },
+  { id: "contact", number: "33", title: "Email and mentions", shortTitle: "Email and\nmentions", description: "Check email-shaped values and extract deduplicated @mentions.", category: "text", packageName: "@carl.fyi/text", importName: "extractMentions" },
+  { id: "csv", number: "34", title: "CSV encoder", shortTitle: "CSV\nencoder", description: "Turn JSON records into correctly escaped, column-stable CSV.", category: "data", packageName: "@carl.fyi/data", importName: "toCsv" },
+  { id: "theme", number: "35", title: "Theme resolver", shortTitle: "Theme\nresolver", description: "Resolve light, dark and system preferences deterministically.", category: "theme", packageName: "@carl.fyi/visual", importName: "resolveTheme" },
+  { id: "random", number: "36", title: "Random code", shortTitle: "Secure random\ncode", description: "Generate unbiased, readable codes using cryptographic entropy.", category: "random", packageName: "@carl.fyi/runtime", importName: "randomCode" },
+  { id: "date-range", number: "37", title: "Date range", shortTitle: "Date range\nformat", description: "Parse date-prefixed paths and format concise date ranges.", category: "date", packageName: "@carl.fyi/format", importName: "dateFromPrefixedPath, formatDateRange" },
+  { id: "typography", number: "38", title: "Typography system", shortTitle: "Typography\nsystem", description: "Shape a small type scale and export semantic React text components.", category: "design system", packageName: "@carl.fyi/react", importName: "generateTypographySource" },
 ];
 
 const maxPackageTools = 5;
@@ -195,9 +188,8 @@ const remainingToolDocumentation = {
   ethereum: { kind: "web3", documentation: web3ToolDocumentation.ethereum },
   mesh: { kind: "visual", documentation: visualToolDocumentation.mesh },
   scatter: { kind: "visual", documentation: visualToolDocumentation.scatter },
-  "music-id": { kind: "web", documentation: webToolDocumentation["music-id"] },
-  "album-match": { kind: "music", documentation: musicToolDocumentation["album-match"] },
-  keywords: { kind: "keywords", documentation: keywordsToolDocumentation.keywords },
+  "music-id": { kind: "music", documentation: musicToolDocumentation["music-id"] },
+  keywords: { kind: "text", documentation: textToolDocumentation.keywords },
   debounce: { kind: "runtime", documentation: runtimeToolDocumentation.debounce },
   backoff: { kind: "runtime", documentation: runtimeToolDocumentation.backoff },
   result: { kind: "runtime", documentation: runtimeToolDocumentation.result },
@@ -205,14 +197,12 @@ const remainingToolDocumentation = {
   pagination: { kind: "web", documentation: webToolDocumentation.pagination },
   uuid: { kind: "web", documentation: webToolDocumentation.uuid },
   "hash-cache": { kind: "runtime", documentation: runtimeToolDocumentation["hash-cache"] },
-  tokens: { kind: "tokens", documentation: tokensToolDocumentation.tokens },
-  raster: { kind: "visual", documentation: visualToolDocumentation.raster },
-  "ai-cost": { kind: "ai", documentation: aiToolDocumentation["ai-cost"] },
-  relevance: { kind: "keywords", documentation: keywordsToolDocumentation.relevance },
+  tokens: { kind: "visual", documentation: visualToolDocumentation.tokens },
+  relevance: { kind: "text", documentation: textToolDocumentation.relevance },
   ipfs: { kind: "web3", documentation: web3ToolDocumentation.ipfs },
-  theme: { kind: "tokens", documentation: tokensToolDocumentation.theme },
+  theme: { kind: "visual", documentation: visualToolDocumentation.theme },
   random: { kind: "runtime", documentation: runtimeToolDocumentation.random },
-  typography: { kind: "typography", documentation: typographyToolDocumentation.typography },
+  typography: { kind: "react", documentation: reactToolDocumentation.typography },
 } as const;
 
 type RemainingToolId = keyof typeof remainingToolDocumentation;
@@ -306,7 +296,7 @@ function MusicIdentifierTool() {
   const [entityType, setEntityType] = useState<ExampleMusicType>("release");
   const [input, setInput] = useState(exampleMusicLinks.spotify.release ?? "");
   const parsed = parseMusicIdentifier(input);
-  useToolUsage(`import { parseMusicIdentifier } from "@carl.fyi/web";\n\nconst identifier = parseMusicIdentifier(${JSON.stringify(input.trim())});\n// => ${JSON.stringify(parsed)}`);
+  useToolUsage(`import { parseMusicIdentifier } from "@carl.fyi/music";\n\nconst identifier = parseMusicIdentifier(${JSON.stringify(input.trim())});\n// => ${JSON.stringify(parsed)}`);
   function switchPlatform(nextPlatform: MusicPlatform) {
     const nextType = exampleMusicLinks[nextPlatform][entityType] ? entityType : "release";
     setPlatform(nextPlatform);
@@ -331,20 +321,6 @@ function MusicIdentifierTool() {
   return <div className="tool-form"><div className="split music-link-controls"><label className="field"><span>Link or URI</span><textarea value={input} onChange={(event) => updateInput(event.target.value)} rows={3} /></label><label className="field"><span>Example provider</span><select value={platform} onChange={(event) => switchPlatform(event.target.value as MusicPlatform)}><option value="spotify">Spotify</option><option value="apple-music">Apple Music</option><option value="discogs">Discogs</option><option value="deezer">Deezer</option><option value="last-fm">Last.fm</option><option value="musicbrainz">MusicBrainz</option></select></label><label className="field"><span>Entity type</span><select value={entityType} onChange={(event) => switchEntityType(event.target.value as ExampleMusicType)}><option value="artist">Artist</option><option value="track" disabled={platform === "discogs"}>Track</option><option value="release">Release</option></select></label></div><div className="field"><span>Call and return value</span><MusicCodePreview input={input} result={parsed} /></div><div className="action-row">{parsed ? <a className="text-link" href={parsed.canonicalUrl} target="_blank" rel="noreferrer">Open canonical link ↗</a> : <span className="fine-print">No valid identifier found</span>}</div></div>;
 }
 
-function AlbumMatchTool() {
-  const [target, setTarget] = useState({ title: "Blue Train", artist: "John Coltrane", year: "1957" });
-  const [candidate, setCandidate] = useState({ id: "candidate", title: "Blue Train (Remastered)", artist: "John Coltrane", year: "1958" });
-  const [verifiedAt, setVerifiedAt] = useState(0.75);
-  const [minimum, setMinimum] = useState(0.4);
-  const targetValue = { title: target.title, artist: target.artist, year: Number(target.year) || null };
-  const candidateValue = { id: candidate.id, title: candidate.title, artist: candidate.artist, year: Number(candidate.year) || null };
-  const options = { verifiedAt, minimum };
-  const result = pickBestReleaseMatch(targetValue, [candidateValue], options);
-  useToolUsage(`import { pickBestReleaseMatch, scoreReleaseCandidate } from "@carl.fyi/music";\n\nconst target = ${JSON.stringify(targetValue)};\nconst candidate = ${JSON.stringify(candidateValue)};\nconst score = scoreReleaseCandidate(target, candidate);\nconst match = pickBestReleaseMatch(target, [candidate], ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(result.status)}`);
-  const set = (side: "target" | "candidate", key: string, value: string) => side === "target" ? setTarget((current) => ({ ...current, [key]: value })) : setCandidate((current) => ({ ...current, [key]: value }));
-  return <div className="tool-form"><div className="match-columns">{(["target", "candidate"] as const).map((side) => { const data = side === "target" ? target : candidate; return <fieldset key={side}><legend>{side === "target" ? "target" : "candidate"}</legend>{side === "candidate" && <label className="field"><span>id</span><input value={candidate.id} onChange={(event) => set("candidate", "id", event.target.value)} /></label>}<label className="field"><span>title</span><input value={data.title} onChange={(event) => set(side, "title", event.target.value)} /></label><label className="field"><span>artist</span><input value={data.artist} onChange={(event) => set(side, "artist", event.target.value)} /></label><label className="field"><span>year</span><input inputMode="numeric" value={data.year} onChange={(event) => set(side, "year", event.target.value)} /></label></fieldset>; })}</div><div className="split"><label className="field"><span>options.verifiedAt · {verifiedAt}</span><input type="range" min="0" max="1" step="0.05" value={verifiedAt} onChange={(event) => setVerifiedAt(Number(event.target.value))} /></label><label className="field"><span>options.minimum · {minimum}</span><input type="range" min="0" max="1" step="0.05" value={minimum} onChange={(event) => setMinimum(Number(event.target.value))} /></label></div><div className="score-row"><div className="score"><strong>{Math.round(result.score.confidence * 100)}</strong><span>% match</span></div><div className="score-breakdown"><span>Title <b>{Math.round(result.score.title * 100)}%</b></span><span>Artist <b>{Math.round(result.score.artist * 100)}%</b></span><span>Year <b>{Math.round(result.score.year * 100)}%</b></span></div><span className={`status ${result.status === "verified" ? "valid" : "invalid"}`}>{result.status}</span></div></div>;
-}
-
 function KeywordTool() {
   const [referenceText, setReferenceText] = useState("A component library should include accessible navigation, reusable form controls, design tokens and responsive layout primitives. Accessible components and design tokens are essential.");
   const [comparisonText, setComparisonText] = useState("This library provides accessible navigation, reusable form controls and responsive components.");
@@ -352,9 +328,9 @@ function KeywordTool() {
   const [phraseWeight, setPhraseWeight] = useState(2);
   const [extraStopwords, setExtraStopwords] = useState("");
   const options = { maxKeywords, phraseWeight, extraStopwords: extraStopwords.split(",").map((word) => word.trim()).filter(Boolean) };
-  const result = analyzeKeywordMatch(referenceText, comparisonText, options);
-  useToolUsage(`import { analyzeKeywordMatch, extractKeywords } from "@carl.fyi/keywords";\n\nconst reference = ${JSON.stringify(referenceText)};\nconst comparison = ${JSON.stringify(comparisonText)};\nconst options = ${JSON.stringify(options)};\nconst keywords = extractKeywords(reference, options); // options optional\nconst analysis = analyzeKeywordMatch(reference, comparison, options); // options optional\n// => ${result.score}%`);
-  return <div className="tool-form"><div className="match-columns"><label className="field"><span>referenceText</span><textarea value={referenceText} onChange={(event) => setReferenceText(event.target.value)} rows={8} /></label><label className="field"><span>comparisonText</span><textarea value={comparisonText} onChange={(event) => setComparisonText(event.target.value)} rows={8} /></label></div><div className="text-option-grid"><label className="field"><span>options.maxKeywords</span><input type="number" min="1" value={maxKeywords} onChange={(event) => setMaxKeywords(Number(event.target.value))} /></label><label className="field"><span>options.phraseWeight</span><input type="number" min="1" step="0.5" value={phraseWeight} onChange={(event) => setPhraseWeight(Number(event.target.value))} /></label><label className="field"><span>options.extraStopwords · comma separated</span><input value={extraStopwords} onChange={(event) => setExtraStopwords(event.target.value)} /></label></div><div className="score-row"><div className="score"><strong>{result.score}</strong><span>% match</span></div><div className="keyword-list"><span>Missing</span>{result.missing.slice(0, 6).map((keyword) => <b key={keyword.key}>{keyword.display}</b>)}{result.missing.length === 0 && <b>Nothing</b>}</div></div></div>;
+  const result = analyzeKeywordCoverage(referenceText, comparisonText, options);
+  useToolUsage(`import { analyzeKeywordCoverage, extractKeywords } from "@carl.fyi/text";\n\nconst reference = ${JSON.stringify(referenceText)};\nconst comparison = ${JSON.stringify(comparisonText)};\nconst options = ${JSON.stringify(options)};\nconst keywords = extractKeywords(reference, options); // options optional\nconst analysis = analyzeKeywordCoverage(reference, comparison, options); // options optional\n// => ${result.coveragePercent}%`);
+  return <div className="tool-form"><div className="match-columns"><label className="field"><span>referenceText</span><textarea value={referenceText} onChange={(event) => setReferenceText(event.target.value)} rows={8} /></label><label className="field"><span>comparisonText</span><textarea value={comparisonText} onChange={(event) => setComparisonText(event.target.value)} rows={8} /></label></div><div className="text-option-grid"><label className="field"><span>options.maxKeywords</span><input type="number" min="1" value={maxKeywords} onChange={(event) => setMaxKeywords(Number(event.target.value))} /></label><label className="field"><span>options.phraseWeight</span><input type="number" min="1" step="0.5" value={phraseWeight} onChange={(event) => setPhraseWeight(Number(event.target.value))} /></label><label className="field"><span>options.extraStopwords · comma separated</span><input value={extraStopwords} onChange={(event) => setExtraStopwords(event.target.value)} /></label></div><div className="score-row"><div className="score"><strong>{result.coveragePercent}</strong><span>% coverage</span></div><div className="keyword-list"><span>Missing</span>{result.missing.slice(0, 6).map((keyword) => <b key={keyword.key}>{keyword.display}</b>)}{result.missing.length === 0 && <b>Nothing</b>}</div></div></div>;
 }
 
 function JsonTool() {
@@ -809,12 +785,12 @@ const initialTypographySteps: Record<EditableTypographyStep, { size: number; wei
 
 function TypographyTool() {
   const [steps, setSteps] = useState(initialTypographySteps);
-  const [packageName, setPackageName] = useState("@carl.fyi/typography");
+  const [packageName, setPackageName] = useState("@carl.fyi/react");
   const updateStep = <Key extends keyof (typeof initialTypographySteps)[EditableTypographyStep]>(step: EditableTypographyStep, key: Key, value: (typeof initialTypographySteps)[EditableTypographyStep][Key]) => {
     setSteps((current) => ({ ...current, [step]: { ...current[step], [key]: value } }));
   };
   const source = generateTypographySource(steps satisfies TypographySteps, packageName);
-  useToolUsage(`import { generateTypographySource } from "@carl.fyi/typography";\n\nconst steps = ${JSON.stringify(steps, null, 2)} as const;\nconst source = generateTypographySource(steps, ${JSON.stringify(packageName)}); // packageName optional\n// => a complete typography module`);
+  useToolUsage(`import { generateTypographySource } from "@carl.fyi/react";\n\nconst steps = ${JSON.stringify(steps, null, 2)} as const;\nconst source = generateTypographySource(steps, ${JSON.stringify(packageName)}); // packageName optional\n// => a complete typography module`);
 
   return <div className="tool-form typography-tool"><label className="field"><span>packageName · generated import</span><input value={packageName} onChange={(event) => setPackageName(event.target.value)} /></label><div className="typography-controls">{(Object.keys(steps) as EditableTypographyStep[]).map((name) => <fieldset key={name}><legend>{name.toUpperCase()}</legend><label className="field"><span>Size · {steps[name].size}px</span><input type="range" min={name === "p" ? 12 : 18} max={name === "p" ? 28 : 96} value={steps[name].size} onChange={(event) => updateStep(name, "size", Number(event.target.value))} /></label><label className="field"><span>Weight</span><select value={steps[name].weight} onChange={(event) => updateStep(name, "weight", Number(event.target.value))}><option value="300">300 · Light</option><option value="400">400 · Regular</option><option value="500">500 · Medium</option><option value="600">600 · Semibold</option><option value="700">700 · Bold</option><option value="800">800 · Extra bold</option></select></label><label className="field"><span>Colour or utility class</span><input value={steps[name].color} onChange={(event) => updateStep(name, "color", event.target.value)} spellCheck={false} /></label><label className="check-field"><input type="checkbox" checked={steps[name].italic} onChange={(event) => updateStep(name, "italic", event.target.checked)} /><span>Italic</span></label></fieldset>)}</div><div className="typography-preview"><span>Live component preview</span><TypographyProvider steps={steps}><TypeH1>Useful things for making things.</TypeH1><TypeH2 as="h3">A scale with semantic defaults.</TypeH2><TypeP>Each component gets its visual step from the provider, while the <code>as</code> prop controls the HTML element it renders.</TypeP></TypographyProvider></div><div className="field"><span>Generated module</span><pre className="text-result">{source}</pre></div></div>;
 }
@@ -829,34 +805,8 @@ function TokensTool() {
   const [selector, setSelector] = useState(":root");
   const options = { prefix, selector };
   const result = fromThrowable(() => compileTokens(JSON.parse(input) as TokenTree, options), (error) => error instanceof Error ? error.message : String(error));
-  useToolUsage(`import { compileTokens, type TokenTree } from "@carl.fyi/tokens";\n\nconst tree = JSON.parse(${JSON.stringify(input)}) as TokenTree;\nconst output = compileTokens(tree, ${JSON.stringify(options)}); // options optional\n// ${result.ok ? `=> ${result.value.flat.length} compiled tokens` : `throws ${JSON.stringify(result.error)}`}`);
+  useToolUsage(`import { compileTokens, type TokenTree } from "@carl.fyi/visual";\n\nconst tree = JSON.parse(${JSON.stringify(input)}) as TokenTree;\nconst output = compileTokens(tree, ${JSON.stringify(options)}); // options optional\n// ${result.ok ? `=> ${result.value.flat.length} compiled tokens` : `throws ${JSON.stringify(result.error)}`}`);
   return <div className="tool-form"><div className="match-columns"><label className="field"><span>tree · token JSON</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={13} spellCheck={false} /></label><div className="field"><span>CSS variables</span><pre className={result.ok ? "text-result" : "text-result error-result"}>{result.ok ? result.value.css : result.error}</pre></div></div><div className="split"><label className="field"><span>options.prefix</span><input value={prefix} onChange={(event) => setPrefix(event.target.value)} /></label><label className="field"><span>options.selector</span><input value={selector} onChange={(event) => setSelector(event.target.value)} /></label></div><div className="action-row"><span className="fine-print">{result.ok ? result.value.flat.length + " compiled tokens" : "Invalid token input"}</span><CopyButton value={result.ok ? result.value.css : ""} label="Copy CSS" /></div></div>;
-}
-
-function RasterTool() {
-  const [accent, setAccent] = useState("#d9ff43");
-  const [background, setBackground] = useState("#15151f");
-  const [tile, setTile] = useState("#1c1c2a");
-  const [size, setSize] = useState(128);
-  const options = useMemo(() => ({ size, background, tile, accent }), [accent, background, size, tile]);
-  const icon = useMemo(() => createTerminalIcon(options), [options]);
-  const dataUrl = useMemo(() => pngDataUrl(icon.png), [icon]);
-  useToolUsage(`import { createTerminalIcon, pngDataUrl } from "@carl.fyi/visual";\n\nconst icon = createTerminalIcon(${JSON.stringify(options)}); // options optional\nconst dataUrl = pngDataUrl(icon.png);\n// => ${icon.width} × ${icon.height}px, ${icon.png.length} bytes`);
-  return <div className="tool-form"><div className="text-option-grid"><label className="field"><span>options.accent</span><input type="color" value={accent} onChange={(event) => setAccent(event.target.value)} /></label><label className="field"><span>options.background</span><input type="color" value={background} onChange={(event) => setBackground(event.target.value)} /></label><label className="field"><span>options.tile</span><input type="color" value={tile} onChange={(event) => setTile(event.target.value)} /></label><label className="field"><span>options.size · {size}px</span><input type="range" min="32" max="256" step="32" value={size} onChange={(event) => setSize(Number(event.target.value))} /></label></div><div className="icon-preview"><img src={dataUrl} width={size} height={size} alt="Generated terminal icon" /></div><div className="action-row"><span className="fine-print">{formatBytes(icon.png.length)} · dependency-free PNG</span><a className="text-link" href={dataUrl} download="carl-terminal-icon.png">Download PNG ↓</a></div></div>;
-}
-
-function AiCostTool() {
-  const [prompt, setPrompt] = useState("Summarise this product brief and return a concise JSON response.");
-  const [output, setOutput] = useState(800);
-  const [charactersPerToken, setCharactersPerToken] = useState(4);
-  const [inputRate, setInputRate] = useState("3");
-  const [outputRate, setOutputRate] = useState("15");
-  const [location, setLocation] = useState<"hosted" | "local">("hosted");
-  const inputTokens = estimateTokens(prompt, charactersPerToken);
-  const price = { inputCostPerMillion: inputRate === "" ? null : Number(inputRate), outputCostPerMillion: outputRate === "" ? null : Number(outputRate), location };
-  const estimate = fromThrowable(() => estimateModelCost(price, inputTokens, output), (error) => error instanceof Error ? error.message : String(error));
-  useToolUsage(`import { estimateModelCost, estimateTokens } from "@carl.fyi/ai";\n\nconst inputTokens = estimateTokens(${JSON.stringify(prompt)}, ${charactersPerToken}); // charactersPerToken optional\nconst cost = estimateModelCost(${JSON.stringify(price)}, inputTokens, ${output});\n// ${estimate.ok ? `=> ${JSON.stringify(estimate.value)}` : `throws ${JSON.stringify(estimate.error)}`}`);
-  return <div className="tool-form"><label className="field"><span>text</span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={5} /></label><div className="text-option-grid"><label className="field"><span>charactersPerToken · {charactersPerToken}</span><input type="range" min="1" max="10" value={charactersPerToken} onChange={(event) => setCharactersPerToken(Number(event.target.value))} /></label><label className="field"><span>outputTokens · {output}</span><input type="range" min="100" max="8000" step="100" value={output} onChange={(event) => setOutput(Number(event.target.value))} /></label><label className="field"><span>price.inputCostPerMillion · blank is unknown</span><input type="number" min="0" step=".1" value={inputRate} onChange={(event) => setInputRate(event.target.value)} /></label><label className="field"><span>price.outputCostPerMillion · blank is unknown</span><input type="number" min="0" step=".1" value={outputRate} onChange={(event) => setOutputRate(event.target.value)} /></label><label className="field"><span>price.location</span><select value={location} onChange={(event) => setLocation(event.target.value as typeof location)}><option value="hosted">Hosted</option><option value="local">Local</option></select></label></div><div className="score-row"><div className="score"><strong>{inputTokens}</strong><span>input tokens</span></div><div className="score"><strong>{estimate.ok ? estimate.value === null ? "Unknown" : `USD ${estimate.value.toFixed(5)}` : "Invalid"}</strong><span>{estimate.ok ? "estimated cost" : estimate.error}</span></div></div></div>;
 }
 
 function RelevanceTool() {
@@ -871,12 +821,12 @@ function RelevanceTool() {
   const candidates = [
     { id: "tokens", title: "Building design tokens", description: "A practical system for shared colour and spacing", tags: ["design", "tokens"], kind: "work" },
     { id: "portfolio", title: "Portfolio interaction design", description: "Motion and visual design decisions", tags: ["design", "motion"], kind: "writing" },
-    { id: "music", title: "Matching music catalogues", description: "Identifiers and fuzzy release matching", tags: ["music", "data"], kind: "work" },
+    { id: "music", title: "Resolving music identifiers", description: "Canonical links across music catalogues", tags: ["music", "data"], kind: "work" },
   ];
   const current = { id: "current", title, description, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean), kind };
   const options = { limit, tagWeight, termWeight, differentKindBoost };
   const ranked = rankRelatedContent(current, candidates, options);
-  useToolUsage(`import { rankRelatedContent } from "@carl.fyi/keywords";\n\nconst current = ${JSON.stringify(current)};\nconst candidates = ${JSON.stringify(candidates, null, 2)};\nconst ranked = rankRelatedContent(current, candidates, ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(ranked.map(({ item, score }) => ({ id: item.id, score })))}`);
+  useToolUsage(`import { rankRelatedContent } from "@carl.fyi/text";\n\nconst current = ${JSON.stringify(current)};\nconst candidates = ${JSON.stringify(candidates, null, 2)};\nconst ranked = rankRelatedContent(current, candidates, ${JSON.stringify(options)}); // options optional\n// => ${JSON.stringify(ranked.map(({ item, score }) => ({ id: item.id, score })))}`);
   return <div className="tool-form"><div className="text-option-grid"><label className="field"><span>current.title</span><input value={title} onChange={(event) => setTitle(event.target.value)} /></label><label className="field"><span>current.description</span><input value={description} onChange={(event) => setDescription(event.target.value)} /></label><label className="field"><span>current.tags · comma separated</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label><label className="field"><span>current.kind</span><input value={kind} onChange={(event) => setKind(event.target.value)} /></label><label className="field"><span>options.limit</span><input type="number" min="0" value={limit} onChange={(event) => setLimit(Number(event.target.value))} /></label><label className="field"><span>options.tagWeight</span><input type="number" value={tagWeight} onChange={(event) => setTagWeight(Number(event.target.value))} /></label><label className="field"><span>options.termWeight</span><input type="number" value={termWeight} onChange={(event) => setTermWeight(Number(event.target.value))} /></label><label className="field"><span>options.differentKindBoost</span><input type="number" value={differentKindBoost} onChange={(event) => setDifferentKindBoost(Number(event.target.value))} /></label></div><ol className="rank-list">{ranked.map((item, index) => <li key={item.item.id}><span>{index + 1}</span><div><b>{item.item.title}</b><small>{item.matchedTags.join(", ") || item.matchedTerms.join(", ") || "diversity match"}</small></div><output>{item.score}</output></li>)}</ol></div>;
 }
 
@@ -942,7 +892,7 @@ function ThemeTool() {
   const [preference, setPreference] = useState<ThemePreference>("system");
   const [systemDark, setSystemDark] = useState(true);
   const resolved = resolveTheme(preference, systemDark);
-  useToolUsage(`import { resolveTheme } from "@carl.fyi/tokens";\n\nconst theme = resolveTheme(${JSON.stringify(preference)}, ${systemDark});\n// => ${JSON.stringify(resolved)}`);
+  useToolUsage(`import { resolveTheme } from "@carl.fyi/visual";\n\nconst theme = resolveTheme(${JSON.stringify(preference)}, ${systemDark});\n// => ${JSON.stringify(resolved)}`);
   return <div className="tool-form"><div className="split"><label className="field"><span>Preference</span><select value={preference} onChange={(event) => setPreference(event.target.value as ThemePreference)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label className="check-field theme-check"><input type="checkbox" checked={systemDark} onChange={(event) => setSystemDark(event.target.checked)} /><span>System prefers dark</span></label></div><div className={"theme-preview " + resolved}><span>Resolved theme</span><strong>{resolved}</strong><p>Small tools, properly themed.</p></div></div>;
 }
 
@@ -980,7 +930,6 @@ function ToolBody({ id, initialParams }: { id: ToolId; initialParams?: Readonly<
   if (id === "mesh") return <RemainingToolCompletion id={id}><MeshTool /></RemainingToolCompletion>;
   if (id === "scatter") return <RemainingToolCompletion id={id}><ScatterTool /></RemainingToolCompletion>;
   if (id === "music-id") return <RemainingToolCompletion id={id}><MusicIdentifierTool /></RemainingToolCompletion>;
-  if (id === "album-match") return <RemainingToolCompletion id={id}><AlbumMatchTool /></RemainingToolCompletion>;
   if (id === "keywords") return <RemainingToolCompletion id={id}><KeywordTool /></RemainingToolCompletion>;
   if (id === "json") return <JsonTool />;
   if (id === "html") return <HtmlTool />;
@@ -1007,8 +956,6 @@ function ToolBody({ id, initialParams }: { id: ToolId; initialParams?: Readonly<
   if (id === "rich-text") return <RichTextTool />;
   if (id === "hash-cache") return <RemainingToolCompletion id={id}><HashTool /></RemainingToolCompletion>;
   if (id === "tokens") return <RemainingToolCompletion id={id}><TokensTool /></RemainingToolCompletion>;
-  if (id === "raster") return <RemainingToolCompletion id={id}><RasterTool /></RemainingToolCompletion>;
-  if (id === "ai-cost") return <RemainingToolCompletion id={id}><AiCostTool /></RemainingToolCompletion>;
   if (id === "relevance") return <RemainingToolCompletion id={id}><RelevanceTool /></RemainingToolCompletion>;
   if (id === "ipfs") return <RemainingToolCompletion id={id}><IpfsTool /></RemainingToolCompletion>;
   if (id === "contact") return <ContactTool />;
@@ -1088,7 +1035,7 @@ export default function Home() {
       </header>
       <section className="hero" id="top">
         <p className="section-label">Tools</p>
-        <div className="hero-copy"><ScatterHeaderBackground /><div className="hero-intro"><h1>Useful things for making things.</h1><p>A small collection of focused utilities, organised as nine packages.</p></div></div>
+        <div className="hero-copy"><ScatterHeaderBackground /><div className="hero-intro"><h1>Useful things for making things.</h1><p>A small collection of focused utilities, organised as ten packages.</p></div></div>
       </section>
       <section className="catalogue" id="packages" aria-label="Packages">
         <div className="package-list">

@@ -1,1 +1,1 @@
-export * from "./matching.ts";
+export * from "./music-identifiers.ts";
