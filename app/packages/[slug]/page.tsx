@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExternalLinkIcon, GitHubIcon } from "../../link-icons";
 import { PackageWorkbench } from "../../page";
 import { packages } from "../../package-data";
 import { siteOrigin, socialImage } from "../../site-metadata";
@@ -57,7 +58,14 @@ export default async function PackagePage({ params, searchParams }: PackagePageP
         </Link>
         <nav aria-label="Primary navigation">
           <Link href="/#packages">Packages</Link>
-          <a href="https://carl.fyi">carl.fyi ↗</a>
+          <a className="external-nav-link" href="https://github.com/carlfairclough/tools.carl.fyi">
+            <GitHubIcon className="nav-link-icon" />
+            GitHub
+          </a>
+          <a className="external-nav-link" href="https://carl.fyi">
+            carl.fyi
+            <ExternalLinkIcon className="nav-link-icon" />
+          </a>
         </nav>
       </header>
       <article className="package-page">

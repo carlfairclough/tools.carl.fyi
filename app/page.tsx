@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ExternalLinkIcon, GitHubIcon } from "./link-icons";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { scatterImageLayout } from "../packages/visual/src/index";
 import {
@@ -841,11 +842,17 @@ export default function Home() {
         </a>
         <nav aria-label="Primary navigation">
           <a href="#packages">Packages</a>
-          <a href="https://carl.fyi">carl.fyi ↗</a>
+          <a className="external-nav-link" href="https://github.com/carlfairclough/tools.carl.fyi">
+            <GitHubIcon className="nav-link-icon" />
+            GitHub
+          </a>
+          <a className="external-nav-link" href="https://carl.fyi">
+            My website
+            <ExternalLinkIcon className="nav-link-icon" />
+          </a>
         </nav>
       </header>
       <section className="hero" id="top">
-        <p className="section-label">Tools</p>
         <div className="hero-copy">
           <ScatterHeaderBackground />
           <div className="hero-intro">

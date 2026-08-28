@@ -77,6 +77,16 @@ nav a {
 nav a:hover {
   color: var(--ink);
 }
+.external-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.nav-link-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
 
 .hero {
   padding: 4rem 0 7rem;
@@ -88,7 +98,7 @@ nav a:hover {
 }
 .hero-copy {
   position: relative;
-  grid-column: span 10;
+  grid-column: 2 / span 11;
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 1rem;
@@ -1396,7 +1406,7 @@ output {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 1rem;
-  align-items: start;
+  align-items: baseline;
   border: 0;
   background: transparent;
   color: inherit;
