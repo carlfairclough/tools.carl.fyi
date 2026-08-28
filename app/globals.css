@@ -486,7 +486,7 @@ output {
 .typescript-code .syntax-type { color: #67e8f9; }
 .typescript-code .syntax-number,
 .typescript-code .syntax-literal { color: #fdba74; }
-.text-tool-completion > .code-block { margin-top: 2rem; }
+.tool-completion > .code-block { margin-top: 2rem; }
 .text-tool-results { margin-top: .5rem; }
 .text-option-group {
   min-width: 0;
@@ -780,7 +780,7 @@ output {
   font-size: 12px;
 }
 .array-mode-switch button + button { border-left: 1px solid var(--ink); }
-.array-mode-switch button[aria-selected="true"] { color: #fff; background: var(--ink); }
+.array-mode-switch button[aria-pressed="true"] { color: #fff; background: var(--ink); }
 .array-mode-description {
   margin: 0 0 1.5rem;
   color: var(--soft);

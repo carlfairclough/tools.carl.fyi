@@ -1,3 +1,4 @@
+/** A top-level JSON value supported by the extraction helpers. */
 export type JsonContainer = Record<string, unknown> | unknown[];
 
 function escapeLineBreaksInsideStrings(source: string): string {
@@ -32,7 +33,24 @@ function escapeLineBreaksInsideStrings(source: string): string {
   return result;
 }
 
-/** Return the first complete top-level JSON object or array embedded in text. */
+/**
+ * Return the first balanced top-level JSON object or array embedded in text.
+ *
+ * @remarks
+ * Scans from left to right, tracks nested objects and arrays, and ignores
+ * structural characters inside quoted strings. A balanced candidate is returned
+ * verbatim and may still be invalid JSON; use {@link parseJsonFromText} when
+ * parsing is required.
+ *
+ * @param text - The surrounding text to scan.
+ * @returns The first balanced object or array substring, or `null`.
+ *
+ * @example
+ * ```ts
+ * extractJsonFromText('Result: {"ok":true} done');
+ * // => '{"ok":true}'
+ * ```
+ */
 export function extractJsonFromText(text: string): string | null {
   for (let start = 0; start < text.length; start += 1) {
     const opener = text[start];
@@ -73,7 +91,23 @@ export function extractJsonFromText(text: string): string | null {
   return null;
 }
 
-/** Parse the first embedded JSON object or array, returning null on failure. */
+/**
+ * Parse the first embedded JSON object or array.
+ *
+ * @remarks
+ * Parses the first balanced candidate and makes one compatibility retry for
+ * literal line breaks inside strings. The generic type is a TypeScript assertion
+ * only; this function does not validate the parsed object against a schema.
+ *
+ * @param text - The surrounding text containing an object or array.
+ * @returns The parsed object or array cast to `T`, or `null` on failure.
+ *
+ * @example
+ * ```ts
+ * parseJsonFromText<{ ok: boolean }>('Result: {"ok":true}');
+ * // => { ok: true }
+ * ```
+ */
 export function parseJsonFromText<T extends JsonContainer = JsonContainer>(text: string): T | null {
   const extracted = extractJsonFromText(text);
   if (extracted === null) return null;

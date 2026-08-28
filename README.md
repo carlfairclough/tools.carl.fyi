@@ -59,6 +59,8 @@ npm run dev
 
 Every interactive catalogue item follows the shared [tool completion rules](docs/tool-completion-rules.md): representative controls, a visible result or safe preview, a complete TypeScript example, TSDoc-style API documentation, and the package install/import strip.
 
+API reference content is compiled from package source TSDoc by `npm run docs:generate`. The development and site-build commands run this automatically; generated application files are ignored.
+
 ## Verification
 
 ```bash

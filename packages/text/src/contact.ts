@@ -44,7 +44,7 @@ export interface MentionOptions {
  *
  * @example
  * ```ts
- * extractMentions("Hello @Ada and @grace_hopper, then @ada");
+ * extractMentions("Hello \u0040Ada and \u0040grace_hopper, then \u0040ada");
  * // => ["ada", "grace_hopper"]
  * ```
  */

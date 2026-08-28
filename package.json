@@ -9,7 +9,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "next dev",
+    "docs:generate": "node scripts/generate-tool-documentation.mjs",
+    "docs:check": "node scripts/generate-tool-documentation.mjs --check",
+    "dev": "npm run docs:generate && next dev",
     "build:data": "tsc -p packages/data/tsconfig.json",
     "build:text": "tsc -p packages/text/tsconfig.json",
     "build:format": "tsc -p packages/format/tsconfig.json",
@@ -24,12 +26,12 @@
     "build:typography": "tsc -p packages/typography/tsconfig.json",
     "build:packages": "npm run build:data && npm run build:text && npm run build:format && npm run build:runtime && npm run build:web && npm run build:visual && npm run build:music && npm run build:keywords && npm run build:tokens && npm run build:ai && npm run build:web3 && npm run build:typography",
     "build": "npm run build:packages",
-    "build:site": "next build",
+    "build:site": "npm run docs:generate && next build",
     "build:all": "npm run build && npm run build:site",
     "start": "next start",
     "test:packages": "node --test --experimental-strip-types packages/*/test/*.test.ts",
     "test": "npm run test:packages && npm run build:site && node --test tests/rendered-html.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
+    "lint": "npm run docs:generate && eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {
     "next": "16.2.6",

@@ -88,6 +88,38 @@ test("restores the Safe files tool parameters from the URL", async () => {
   assert.match(html, /null · unsafe path/);
 });
 
+test("renders every Data item with the shared completion contract in order", async (context) => {
+  const resultLabels = {
+    json: "Parsed JSON",
+    arrays: "Reordered copy",
+    base64: "text/plain",
+    csv: "CSV · 2 rows",
+  };
+
+  for (const [tool, resultLabel] of Object.entries(resultLabels)) {
+    await context.test(tool, async () => {
+      const response = await render(`/packages/data?tool=${tool}`);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      const completion = html.indexOf(`data-tool-kind="data" data-tool="${tool}"`);
+      const input = html.indexOf("<textarea", completion);
+      const result = html.indexOf(resultLabel, input);
+      const code = html.indexOf('class="code-block', result);
+      const api = html.indexOf('class="api-documentation', code);
+      const install = html.indexOf('class="package-strip', api);
+
+      assert.ok(completion >= 0, `missing completion wrapper for ${tool}`);
+      assert.ok(input > completion, `missing interactive input for ${tool}`);
+      assert.ok(result > input, `missing visible result for ${tool}`);
+      assert.ok(code > result, `missing shared CodeBlock for ${tool}`);
+      assert.ok(api > code, `missing API documentation for ${tool}`);
+      assert.ok(install > api, `missing package strip for ${tool}`);
+      assert.match(html.slice(code, api), /Usage · TypeScript/);
+      assert.match(html.slice(api, install), /API reference/);
+    });
+  }
+});
+
 for (const [slug, title, tool] of [
   ["data", "Data", "JSON extractor"],
   ["text", "Text", "HTML to text"],

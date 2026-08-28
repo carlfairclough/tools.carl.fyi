@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { applySavedOrder, base64ByteLength, extractJsonFromText, inspectBase64, moveItem, parseJsonFromText, toCsv } from "../packages/data/src/index";
+import { applySavedOrder, extractJsonFromText, inspectBase64, moveItem, parseJsonFromText, toCsv, type CsvValue } from "../packages/data/src/index";
 import { compactNumber, dateFromPrefixedPath, formatBytes, formatCurrency, formatDateRange, formatDuration, formatTimeAgo, unixSecondsToDate } from "../packages/format/src/index";
 import { analyzeKeywordMatch, rankRelatedContent } from "../packages/keywords/src/index";
 import { pickBestReleaseMatch } from "../packages/music/src/index";
@@ -14,9 +14,10 @@ import { buildBlockExplorerUrl, ethereumAddress, ipfsToGatewayUrl, isEthereumAdd
 import { createTerminalIcon, pngDataUrl, scatterImageLayout, seededMeshGradient } from "../packages/visual/src/index";
 import { estimateModelCost, estimateTokens } from "../packages/ai/src/index";
 import { generateTypographySource, H1 as TypeH1, H2 as TypeH2, P as TypeP, Typography as TypographyProvider, type TypographySteps } from "../packages/typography/src/index";
+import { dataToolDocumentation, textToolDocumentation, type DataToolId, type TextToolId } from "./generated/tool-documentation";
 import { packages, type PackageName } from "./package-data";
 import { ScatterTool } from "./scatter-tool";
-import { textToolDocumentation, type TextToolDocumentation, type TextToolId } from "./text-tool-documentation";
+import type { ToolDocumentation } from "./tool-documentation";
 import { TypeScriptCode } from "./typescript-code";
 
 type ToolId = "ethereum" | "mesh" | "scatter" | "music-id" | "album-match" | "keywords" | "json" | "html" | "markdown" | "slug" | "compact" | "currency" | "bytes" | "duration" | "time-ago" | "debounce" | "backoff" | "arrays" | "files" | "result" | "git-branch" | "url" | "pagination" | "uuid" | "timestamp" | "base64" | "markdown-path" | "markdown-links" | "rich-text" | "hash-cache" | "tokens" | "raster" | "ai-cost" | "relevance" | "ipfs" | "contact" | "csv" | "theme" | "random" | "date-range" | "typography";
@@ -28,7 +29,7 @@ const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTit
   { id: "music-id", number: "04", title: "Music identifier", shortTitle: "Music\nidentifier", description: "Resolve namespaced music identifiers from provider URLs and URIs.", category: "web identifiers", packageName: "@carl.fyi/web", importName: "parseMusicIdentifier" },
   { id: "album-match", number: "05", title: "Album matcher", shortTitle: "Album\nmatcher", description: "Album titles often differ across regions, remasters and editions. Compare releases deterministically by title, artist and year.", category: "music", packageName: "@carl.fyi/music", importName: "scoreReleaseCandidate" },
   { id: "keywords", number: "06", title: "Keyword matcher", shortTitle: "Keyword\nmatcher", description: "Extract important terms from reference text and measure their coverage in another text.", category: "text analysis", packageName: "@carl.fyi/keywords", importName: "analyzeKeywordMatch" },
-  { id: "json", number: "07", title: "JSON extractor", shortTitle: "JSON\nextractor", description: "Pull the first complete object or array from messy text.", category: "data", packageName: "@carl.fyi/data", importName: "extractJsonFromText" },
+  { id: "json", number: "07", title: "JSON extractor", shortTitle: "JSON\nextractor", description: "Pull the first complete object or array from messy text.", category: "data", packageName: "@carl.fyi/data", importName: "extractJsonFromText, parseJsonFromText" },
   { id: "html", number: "08", title: "HTML to text", shortTitle: "HTML\nto text", description: "Remove page chrome and markup while preserving readable structure.", category: "text", packageName: "@carl.fyi/text", importName: "htmlToText" },
   { id: "markdown", number: "09", title: "Markdown to text", shortTitle: "Markdown\nto text", description: "Remove formatting markers while keeping the words.", category: "text", packageName: "@carl.fyi/text", importName: "markdownToText" },
   { id: "slug", number: "10", title: "Slugify", shortTitle: "URL\nslugify", description: "Turn a title into a clean, bounded URL slug.", category: "text", packageName: "@carl.fyi/text", importName: "slugify" },
@@ -39,7 +40,7 @@ const tools: ReadonlyArray<{ id: ToolId; number: string; title: string; shortTit
   { id: "time-ago", number: "15", title: "Relative time", shortTitle: "Relative\ntime", description: "Describe a date relative to an injectable clock and locale.", category: "date", packageName: "@carl.fyi/format", importName: "formatTimeAgo" },
   { id: "debounce", number: "16", title: "Debounce", shortTitle: "Function\ndebounce", description: "Delay rapid calls with cancel, flush and pending controls.", category: "async", packageName: "@carl.fyi/runtime", importName: "debounce" },
   { id: "backoff", number: "17", title: "Retry backoff", shortTitle: "Retry\nbackoff", description: "Calculate and run bounded exponential retry schedules.", category: "async", packageName: "@carl.fyi/runtime", importName: "withBackoff" },
-  { id: "arrays", number: "18", title: "Array order", shortTitle: "Array\norder", description: "Move items immutably and reconcile saved identifier order.", category: "array", packageName: "@carl.fyi/data", importName: "moveItem" },
+  { id: "arrays", number: "18", title: "Array order", shortTitle: "Array\norder", description: "Move items immutably and reconcile saved identifier order.", category: "array", packageName: "@carl.fyi/data", importName: "applySavedOrder, moveItem" },
   { id: "files", number: "19", title: "Safe files", shortTitle: "Safe file\npaths", description: "Sanitise filenames and reject unsafe relative paths.", category: "files", packageName: "@carl.fyi/text", importName: "sanitizeFileName, safeRelativePath" },
   { id: "result", number: "20", title: "Result", shortTitle: "Typed\nresult", description: "Capture thrown and rejected operations in a serialisable Result.", category: "types", packageName: "@carl.fyi/runtime", importName: "fromThrowable" },
   { id: "git-branch", number: "21", title: "Git branch", shortTitle: "Git branch\nname", description: "Create safe, bounded branch names from tickets and titles.", category: "git", packageName: "@carl.fyi/text", importName: "ticketBranchName" },
@@ -132,7 +133,7 @@ function CodeBlock({ code, label = "Usage · TypeScript", copyLabel = "Copy code
   return <figure className="code-block debounce-code" aria-label={ariaLabel}><figcaption><span>{label}</span><CopyButton value={code} label={copyLabel} /></figcaption><pre><code className="typescript-code"><TypeScriptCode code={code} /></code></pre></figure>;
 }
 
-function ApiDocumentation({ documentation }: { documentation: TextToolDocumentation }) {
+function ApiDocumentation({ documentation }: { documentation: ToolDocumentation }) {
   return (
     <section className="api-documentation" aria-label={`API documentation for ${documentation.functions.map(({ name }) => name).join(" and ")}`}>
       <header className="api-documentation-heading">
@@ -161,15 +162,23 @@ function ApiDocumentation({ documentation }: { documentation: TextToolDocumentat
   );
 }
 
-/** Required layout for every `@carl.fyi/text` playground. */
-function TextToolCompletion({ id, code, children }: { id: TextToolId; code: string; children: ReactNode }) {
+/** Required layout shared by every documented package playground. */
+function ToolCompletion({ code, documentation, kind, id, children }: { code: string; documentation: ToolDocumentation; kind: "data" | "text"; id: string; children: ReactNode }) {
   return (
-    <div className="tool-form text-tool-completion" data-text-tool={id}>
+    <div className="tool-form tool-completion" data-tool-kind={kind} data-tool={id}>
       {children}
-      <CodeBlock code={code} ariaLabel={`TypeScript usage for ${textToolDocumentation[id].functions.map(({ name }) => name).join(" and ")}`} />
-      <ApiDocumentation documentation={textToolDocumentation[id]} />
+      <CodeBlock code={code} ariaLabel={`TypeScript usage for ${documentation.functions.map(({ name }) => name).join(" and ")}`} />
+      <ApiDocumentation documentation={documentation} />
     </div>
   );
+}
+
+function TextToolCompletion({ id, code, children }: { id: TextToolId; code: string; children: ReactNode }) {
+  return <ToolCompletion id={id} kind="text" code={code} documentation={textToolDocumentation[id]}>{children}</ToolCompletion>;
+}
+
+function DataToolCompletion({ id, code, children }: { id: DataToolId; code: string; children: ReactNode }) {
+  return <ToolCompletion id={id} kind="data" code={code} documentation={dataToolDocumentation[id]}>{children}</ToolCompletion>;
 }
 
 function PackageStrip({ tool }: { tool: (typeof tools)[number] }) {
@@ -286,7 +295,8 @@ function JsonTool() {
   const extracted = extractJsonFromText(input);
   const parsed = parseJsonFromText(input);
   const formatted = parsed ? JSON.stringify(parsed, null, 2) : "";
-  return <div className="tool-form"><div className="match-columns"><label className="field"><span>Messy input</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={10} /></label><div className="field"><span>Extracted JSON</span><pre className={formatted ? "text-result" : "text-result error-result"}>{formatted || "No complete JSON object or array found."}</pre></div></div><div className="action-row"><span className="fine-print">{extracted ? `${extracted.length} characters extracted` : "Waiting for valid JSON"}</span><CopyButton value={formatted} /></div></div>;
+  const source = `import { extractJsonFromText, parseJsonFromText } from "@carl.fyi/data";\n\nconst input = ${JSON.stringify(input)};\nconst extracted = extractJsonFromText(input);\n// => ${JSON.stringify(extracted)}\n\nconst parsed = parseJsonFromText(input);\n// => ${parsed === null ? "null" : JSON.stringify(parsed)}`;
+  return <DataToolCompletion id="json" code={source}><div className="match-columns"><label className="field"><span>text · messy input</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={10} /></label><div className="field"><span>Parsed JSON</span><pre className={formatted ? "text-result" : "text-result error-result"}>{formatted || "No parseable JSON object or array found."}</pre></div></div><div className="action-row"><span className="fine-print">{extracted ? `${extracted.length} characters extracted${parsed === null ? " · parsing failed" : ""}` : "No complete object or array"}</span><CopyButton value={formatted} /></div></DataToolCompletion>;
 }
 
 function HtmlTool() {
@@ -445,6 +455,7 @@ function ArraysTool() {
   const [mode, setMode] = useState<"move" | "restore">("move");
   const [input, setInput] = useState("alpha, bravo, charlie, delta");
   const [savedInput, setSavedInput] = useState("delta, alpha");
+  const [idStrategy, setIdStrategy] = useState<"identity" | "lowercase">("identity");
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(2);
   const items = input.split(",").map((item) => item.trim()).filter(Boolean);
@@ -452,33 +463,29 @@ function ArraysTool() {
   const maxIndex = Math.max(0, items.length - 1);
   const effectiveFrom = Math.min(from, maxIndex);
   const effectiveTo = Math.min(to, maxIndex);
-  const result = mode === "move"
-    ? items.length ? moveItem(items, effectiveFrom, effectiveTo) : items
-    : applySavedOrder(items, savedIds, (item) => item);
+  const getId = (item: string) => idStrategy === "lowercase" ? item.toLowerCase() : item;
+  const result = fromThrowable(
+    () => mode === "move" ? moveItem(items, effectiveFrom, effectiveTo) : applySavedOrder(items, savedIds, getId),
+    (error) => error instanceof Error ? error.message : String(error),
+  );
   const source = mode === "move"
-    ? `const items = ${JSON.stringify(items)};\n\nmoveItem(items, ${effectiveFrom}, ${effectiveTo});\n// => ${JSON.stringify(result)}`
-    : `const items = ${JSON.stringify(items)};\nconst savedIds = ${JSON.stringify(savedIds)};\n\napplySavedOrder(items, savedIds, (item) => item);\n// => ${JSON.stringify(result)}`;
+    ? `import { moveItem } from "@carl.fyi/data";\n\nconst items = ${JSON.stringify(items)};\nconst reordered = moveItem(items, ${effectiveFrom}, ${effectiveTo});\n// ${result.ok ? `=> ${JSON.stringify(result.value)}` : `throws RangeError: ${result.error}`}`
+    : `import { applySavedOrder } from "@carl.fyi/data";\n\nconst items = ${JSON.stringify(items)};\nconst savedIds = ${JSON.stringify(savedIds)};\nconst getId = (item: string) => ${idStrategy === "lowercase" ? "item.toLowerCase()" : "item"};\n\nconst reordered = applySavedOrder(items, savedIds, getId);\n// => ${result.ok ? JSON.stringify(result.value) : "[]"}`;
 
-  return <div className="tool-form">
-    <div className="array-mode-switch" role="tablist" aria-label="Array order operation">
-      <button type="button" role="tab" aria-selected={mode === "move"} onClick={() => setMode("move")}>Move item</button>
-      <button type="button" role="tab" aria-selected={mode === "restore"} onClick={() => setMode("restore")}>Restore order</button>
+  return <DataToolCompletion id="arrays" code={source}>
+    <div className="array-mode-switch" role="group" aria-label="Array order operation">
+      <button type="button" aria-pressed={mode === "move"} onClick={() => setMode("move")}>Move item</button>
+      <button type="button" aria-pressed={mode === "restore"} onClick={() => setMode("restore")}>Restore order</button>
     </div>
     <p className="array-mode-description">{mode === "move" ? "Move one item to a new index. The original array stays unchanged." : "Reapply a stored list of IDs. Items not in that list are appended in their current order."}</p>
-    <label className="field"><span>Items · comma-separated</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} /></label>
-    {mode === "move" ? <div className="split range-field">
-      <label className="field"><span>Item to move · {items[effectiveFrom] ?? "none"} (index {effectiveFrom})</span><input type="range" min="0" max={maxIndex} value={effectiveFrom} disabled={!items.length} onChange={(event) => setFrom(Number(event.target.value))} /></label>
-      <label className="field"><span>New position · index {effectiveTo}</span><input type="range" min="0" max={maxIndex} value={effectiveTo} disabled={!items.length} onChange={(event) => setTo(Number(event.target.value))} /></label>
-    </div> : <label className="field range-field"><span>Stored ID order · comma-separated</span><input value={savedInput} onChange={(event) => setSavedInput(event.target.value)} /></label>}
-    <figure className="array-code-preview" aria-label={`${mode === "move" ? "Move item" : "Restore order"} code and result`}>
-      <figcaption className="array-code-toolbar">
-        <span>{mode === "move" ? "moveItem" : "applySavedOrder"}</span>
-        <span className="array-code-language">TypeScript</span>
-        <CopyButton value={source} label="Copy code" />
-      </figcaption>
-      <pre aria-live="polite"><code>{source}</code></pre>
-    </figure>
-  </div>;
+    <label className="field"><span>items · comma-separated</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} /></label>
+    <fieldset className="text-option-group" disabled={mode !== "move"}><legend><code>moveItem</code> parameters {mode !== "move" && "· select Move item to edit"}</legend><div className="split range-field">
+      <label className="field"><span>fromIndex · {items[effectiveFrom] ?? "none"} ({effectiveFrom})</span><input type="range" min="0" max={maxIndex} value={effectiveFrom} disabled={!items.length} onChange={(event) => setFrom(Number(event.target.value))} /></label>
+      <label className="field"><span>toIndex · {effectiveTo}</span><input type="range" min="0" max={maxIndex} value={effectiveTo} disabled={!items.length} onChange={(event) => setTo(Number(event.target.value))} /></label>
+    </div></fieldset>
+    <fieldset className="text-option-group" disabled={mode !== "restore"}><legend><code>applySavedOrder</code> parameters {mode !== "restore" && "· select Restore order to edit"}</legend><div className="split range-field"><label className="field"><span>savedIds · comma-separated</span><input value={savedInput} onChange={(event) => setSavedInput(event.target.value)} /></label><label className="field"><span>getId · identifier strategy</span><select value={idStrategy} onChange={(event) => setIdStrategy(event.target.value as typeof idStrategy)}><option value="identity">Use item text</option><option value="lowercase">Lower-case item text</option></select></label></div></fieldset>
+    <div className="data-result"><span>{result.ok ? "Reordered copy · source unchanged" : "Invalid array operation"}</span><output>{result.ok ? JSON.stringify(result.value) : result.error}</output><CopyButton value={result.ok ? JSON.stringify(result.value) : ""} /></div>
+  </DataToolCompletion>;
 }
 
 const fileToolDefaults = {
@@ -602,7 +609,7 @@ function Base64Tool() {
   const snippet = result.ok
     ? `import { inspectBase64 } from "@carl.fyi/data";\n\nconst info = inspectBase64(${JSON.stringify(value)});\n\ninfo.byteLength; // ${result.value.byteLength} bytes\ninfo.mediaType;  // ${JSON.stringify(result.value.mediaType)}\ninfo.urlSafe;    // ${result.value.urlSafe}`
     : `import { inspectBase64 } from "@carl.fyi/data";\n\ninspectBase64(${JSON.stringify(value)});\n// throws TypeError: ${result.error}`;
-  return <div className="tool-form"><label className="field"><span>Base64 or data URL</span><textarea value={value} onChange={(event) => setValue(event.target.value)} rows={5} spellCheck={false} /></label><div className="data-result"><span>{result.ok ? (result.value.mediaType ?? "Plain Base64") + (result.value.urlSafe ? " · URL-safe" : "") : "Invalid Base64"}</span><output>{result.ok ? formatBytes(base64ByteLength(value)) : result.error}</output></div><figure className="debounce-code"><figcaption><span>Usage</span><CopyButton value={snippet} label="Copy code" /></figcaption><pre><code>{snippet}</code></pre></figure></div>;
+  return <DataToolCompletion id="base64" code={snippet}><label className="field"><span>input · Base64 or data URL</span><textarea value={value} onChange={(event) => setValue(event.target.value)} rows={5} spellCheck={false} /></label><div className="data-result"><span>{result.ok ? (result.value.mediaType ?? "Plain Base64") + (result.value.urlSafe ? " · URL-safe" : "") : "Invalid Base64"}</span><output>{result.ok ? formatBytes(result.value.byteLength) : result.error}</output><CopyButton value={result.ok ? JSON.stringify(result.value) : ""} /></div></DataToolCompletion>;
 }
 
 function PathTool() {
@@ -748,14 +755,33 @@ function ContactTool() {
 
 function CsvTool() {
   const [input, setInput] = useState(() => JSON.stringify([{ name: "Carl", role: "Designer", note: "Tools, properly made" }, { name: "Ada", role: "Engineer", note: "One\nline at a time" }], null, 2));
+  const [columnsInput, setColumnsInput] = useState("name, role, note");
+  const [delimiter, setDelimiter] = useState(",");
+  const [includeHeader, setIncludeHeader] = useState(true);
+  const [newline, setNewline] = useState<"\n" | "\r\n">("\n");
+  const columns = columnsInput.split(",").map((column) => column.trim()).filter(Boolean);
+  const options = { ...(columns.length ? { columns } : {}), delimiter, includeHeader, newline };
   const result = fromThrowable(() => {
-    const rows = parseJsonFromText<Record<string, string | number | boolean | null>[]>(input);
-    if (!Array.isArray(rows)) throw new TypeError("Input must be a valid JSON array");
-    if (rows.some((row) => row === null || Array.isArray(row) || typeof row !== "object")) throw new TypeError("Every row must be a JSON object");
-    return { rows, csv: toCsv(rows) };
+    const parsed: unknown = JSON.parse(input);
+    if (!Array.isArray(parsed)) throw new TypeError("Input must be a JSON array");
+    if (parsed.some((row) => row === null || Array.isArray(row) || typeof row !== "object")) throw new TypeError("Every row must be a JSON object");
+    if (parsed.some((row) => Object.values(row as Record<string, unknown>).some((value) => value !== null && !["string", "number", "boolean"].includes(typeof value)))) throw new TypeError("Cell values must be strings, numbers, booleans, or null");
+    const rows = parsed as Record<string, CsvValue>[];
+    return { rows, csv: toCsv(rows, options) };
   }, (error) => error instanceof Error ? error.message : String(error));
-  const usage = result.ok ? `import { toCsv } from "@carl.fyi/data";\n\nconst rows = ${JSON.stringify(result.value.rows, null, 2)};\n\nconst csv = toCsv(rows);` : "";
-  return <div className="tool-form"><div className="match-columns"><label className="field"><span>JSON records</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={12} spellCheck={false} /></label><div className="field"><span>CSV</span><pre className={result.ok ? "text-result" : "text-result error-result"}>{result.ok ? result.value.csv : result.error}</pre></div></div><div className="action-row"><span className="fine-print">Embedded line breaks are quoted and preserved</span><CopyButton value={result.ok ? result.value.csv : ""} label="Copy CSV" /></div>{result.ok && <figure className="debounce-code csv-code-preview" aria-label="TypeScript CSV encoder usage"><figcaption><span>Usage · TypeScript</span><CopyButton value={usage} label="Copy code" /></figcaption><pre><code>{usage}</code></pre></figure>}</div>;
+  const columnLine = columns.length ? `\n  columns: ${JSON.stringify(columns)}, // optional` : "";
+  const usage = `import { toCsv } from "@carl.fyi/data";\n\ntype Cell = string | number | boolean | null;\nconst input = ${JSON.stringify(input)};\nconst parsed: unknown = JSON.parse(input);\nif (!Array.isArray(parsed)) throw new TypeError("Input must be a JSON array");\nconst rows = parsed.map((row: unknown) => {\n  if (row === null || Array.isArray(row) || typeof row !== "object") {\n    throw new TypeError("Every row must be a JSON object");\n  }\n  if (Object.values(row).some(\n    (value) => value !== null && !["string", "number", "boolean"].includes(typeof value),\n  )) {\n    throw new TypeError("Cell values must be strings, numbers, booleans, or null");\n  }\n  return row as Record<string, Cell>;\n});\nconst options = {${columnLine}\n  delimiter: ${JSON.stringify(delimiter)}, // optional\n  includeHeader: ${includeHeader}, // optional\n  newline: ${JSON.stringify(newline)}, // optional\n};\n\nconst csv = toCsv(\n  rows,\n  options, // optional\n);\n// ${result.ok ? `=> ${JSON.stringify(result.value.csv)}` : `throws: ${result.error}`}`;
+  return <DataToolCompletion id="csv" code={usage}>
+    <label className="field"><span>rows · JSON records</span><textarea value={input} onChange={(event) => setInput(event.target.value)} rows={12} spellCheck={false} /></label>
+    <fieldset className="text-option-group"><legend><code>CsvOptions</code></legend><div className="text-option-grid">
+      <label className="field"><span>options.columns · comma-separated</span><input value={columnsInput} onChange={(event) => setColumnsInput(event.target.value)} placeholder="Infer from first row" /></label>
+      <label className="field"><span>options.delimiter</span><input value={delimiter} onChange={(event) => setDelimiter(event.target.value)} spellCheck={false} /></label>
+      <label className="field"><span>options.newline</span><select value={newline} onChange={(event) => setNewline(event.target.value as typeof newline)}><option value="\n">LF · \\n</option><option value="\r\n">CRLF · \\r\\n</option></select></label>
+      <label className="check-field text-option-check"><input type="checkbox" checked={includeHeader} onChange={(event) => setIncludeHeader(event.target.checked)} /><span>options.includeHeader</span></label>
+    </div></fieldset>
+    <div className="field"><span>{result.ok ? `CSV · ${result.value.rows.length} rows` : "Invalid CSV input"}</span><pre className={result.ok ? "text-result" : "text-result error-result"}>{result.ok ? result.value.csv || "Empty CSV" : result.error}</pre></div>
+    <div className="action-row"><span className="fine-print">Cells containing delimiters, quotes, or line breaks are escaped.</span><CopyButton value={result.ok ? result.value.csv : ""} label="Copy CSV" /></div>
+  </DataToolCompletion>;
 }
 
 function ThemeTool() {

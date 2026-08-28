@@ -8,6 +8,12 @@ export interface SanitizeFileNameOptions {
   fallback?: string;
 }
 
+/** Options controlling relative-path validation. */
+export interface SafeRelativePathOptions {
+  /** Whether dot-prefixed path segments are accepted. @defaultValue `false` */
+  allowHidden?: boolean;
+}
+
 const INVALID_FILE_NAME_CHARACTERS = new Set('<>:"/\\|?*');
 
 /**
@@ -70,7 +76,7 @@ function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()
  * isSafeRelativePath("../secrets.txt"); // false
  * ```
  */
-export function isSafeRelativePath(input: string, options: { allowHidden?: boolean } = {}): boolean {
+export function isSafeRelativePath(input: string, options: SafeRelativePathOptions = {}): boolean {
   if (!input || input.includes("\\") || input.includes("\0") || input.startsWith("/") || /^[A-Za-z]:/.test(input)) return false;
   const segments = input.split("/");
   return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== ".." && (options.allowHidden || !segment.startsWith(".")));
@@ -78,6 +84,11 @@ export function isSafeRelativePath(input: string, options: { allowHidden?: boole
 
 /**
  * Return a trimmed relative path when safe, or `null` otherwise.
+ *
+ * @remarks
+ * This applies the same shape checks as {@link isSafeRelativePath} after
+ * trimming surrounding whitespace. It does not resolve the path or prove
+ * containment inside a filesystem root.
  *
  * @param input - The candidate relative path.
  * @param options - Set `allowHidden` to accept dot-prefixed segments.
@@ -90,7 +101,7 @@ export function isSafeRelativePath(input: string, options: { allowHidden?: boole
  * // => "notes/plan.md"
  * ```
  */
-export function safeRelativePath(input: string, options: { allowHidden?: boolean } = {}): string | null {
+export function safeRelativePath(input: string, options: SafeRelativePathOptions = {}): string | null {
   const value = input.trim();
   return isSafeRelativePath(value, options) ? value : null;
 }
